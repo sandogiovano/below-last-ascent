@@ -1454,6 +1454,27 @@ function toggleInventory() { // PHASE2: I / Tab opens the pack (world pauses whi
   if (inventoryOpen) { renderInventory(); invEl.classList.remove('hidden'); }
   else invEl.classList.add('hidden');
 }
+/* Stuck hint (added 2026-12-01, after a headless play-test): if the player
+   holds a move key for 2.5 s without horizontal progress — e.g. sprinting
+   into the dead-end east wall at x7050 — show a one-line hint, then stay
+   quiet for 25 s so it never nags. Context-aware: at the east wall it
+   points back to the rope anchor; anywhere else it suggests jumping. */
+let stuckT = 0, stuckX = 400, stuckHintCooldown = 0;
+function stepStuckHint(dt) {
+  if (player.climb) { stuckT = 0; stuckX = player.x; return; }
+  if (keyHeld(KEYMAP.left) || keyHeld(KEYMAP.right)) {
+    if (Math.abs(player.x - stuckX) < 2) stuckT += dt;
+    else { stuckT = 0; stuckX = player.x; }
+    if (stuckHintCooldown > 0) stuckHintCooldown -= dt;
+    if (stuckT > 2.5 && stuckHintCooldown <= 0) {
+      showToast(player.x > 6900
+        ? 'Dead end — turn back west. The rope anchor leads up to the high ledge.'
+        : 'Blocked — press Space to jump up.', 4500);
+      stuckHintCooldown = 25; stuckT = 0;
+    }
+  } else { stuckT = 0; stuckX = player.x; }
+}
+
 function stepHUD() {
   const depth = Math.round(180 + (player.y + player.h) * 0.32);
   depthEl.textContent = 'Depth: ' + depth + ' m';
@@ -1480,6 +1501,7 @@ function loop(now) {
   if (state !== 'playing') { render(now / 1000); return; }
   if (inventoryOpen) { render(now / 1000); return; } // PHASE2: pack open pauses the world
   stepPhysics(dt);
+  stepStuckHint(dt); // one-time guidance when the player pushes a wall with no progress
   stepCamera(dt);
   stepAtmosphere(dt, now / 1000);
   stepSurvival(dt);   // PHASE2: hunger/thirst/stamina/health
