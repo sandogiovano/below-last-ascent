@@ -1,3 +1,7 @@
+// Dossier entrypoint for BELOW: THE LAST ASCENT — a 2D side-scrolling cave survival exploration game.
+// This is the second entry for make.fun's best survival game bounty.
+// It hands in the game/ folder and the screenshots/ folder beside this file.
+// It assembles the dossier the judge reads from those files.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
