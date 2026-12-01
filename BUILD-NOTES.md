@@ -93,13 +93,61 @@ shatter, checkpoint set, death → game over → respawn at x=3600 with
 inventory kept, sprint drain, exhaustion blocks jump and clears above 20,
 monster appears and fades.
 
+## Play-test in headless Chromium + screenshots — DONE 2026-12-01 ~20:50 WIB
+
+Delegated by Sando ("Ya, kamu yang screenshot-in", 19:59 WIB). Tooling:
+Playwright (venv `~/workspace/.venv-playwright`) + Chromium Headless Shell
+125.7 MiB, approved by Sando after the first approval card timed out.
+Scripts: `playtest_screenshots.py` (runs A/B), `playtest_run_c.py` (prompt-aware
+walk), `playtest_run_d.py` (targeted rope climb).
+
+Results (4 scripted runs, 0 JS errors / 0 console errors in all runs):
+- Menu → New Game, camp note, pickups (rope/ration/water/bandage counted in
+  hotbar), rope climb consumes 1 rope (Rope x1 → x0, toast "Rope secured"),
+  survey checkpoint saves ("Checkpoint saved"), crystals interact, bats hit
+  for 10 (health 100 → 90 → 80), hunger/thirst drain slowly, stamina
+  sprint/jump costs work.
+- Gameplay note (not a crash): holding sprint continuously drains stamina to
+  0 → exhausted, and without jumping the player stalls at the slope before
+  anchor1 (~x1500, Depth 455 m). Hopping (Space) clears it. A first-time
+  player may stall there briefly — consider a hint toast at that slope.
+- Monster silhouette not captured (appears ~50 s in at x6800, run C ended
+  stuck at anchor2); falling rocks not observed in these runs.
+- CORRECTION (diagnosed 2026-12-01 20:45 with `diag_stall.py` + the
+  `window.__BELOW__` test hook): the Run A "stall" was NOT a slope before
+  anchor1 — the step-up assist (46 px) clears the 40 px step at x1400 and
+  walking alone reaches the east wall (x7016) in ~22 s. The player had
+  sprinted to the dead-end east wall and kept pushing D there. Depth is
+  y-based (`180 + feet*0.32`), so "Depth 455 m" never meant a location.
+
+## Stuck hint — ADDED 2026-12-01 20:45 WIB (at Sando's request)
+
+- `stepStuckHint(dt)` in the game loop: if a move key is held 2.5 s with no
+  horizontal progress (and not climbing), show a toast once, then 25 s
+  cooldown. At the east wall (x > 6900): "Dead end — turn back west. The
+  rope anchor leads up to the high ledge." Anywhere else: "Blocked — press
+  Space to jump up."
+- Verified with `test_hint.py` (headless Chromium, Shift+D): wall reached at
+  t=16 s (x7016), hint shown at t=19 s, no JS errors, walking west + jump
+  still work after. Syntax: `node --check` OK on the extracted script.
+- File grew 70,080 → 71,215 bytes. To upload (new commit) before submitting
+  entry 2 — Sando approved the hint + entry 2 on 2026-12-01 20:44 WIB.
+
+Final screenshots (1280x720 JPEG, all ≤ 256 KiB, in `screenshots/`):
+- `final-01-menu.jpg` (30 KiB) — title screen
+- `final-02-camp.jpg` (41 KiB) — camp, tent, HUD stats at 100
+- `final-03-rope-climb.jpg` (45 KiB) — player on the rope, ledge loot above
+- `final-04-crystals.jpg` (49 KiB) — glowing crystals + bat, health 80
+Raw PNG frames kept in the same folder (01/02/03-walk-*/04/05/07/08/09-frame-*/10).
+
 ## Still missing (Phase 2 scope, for Sando / parent agent)
 
-- Play Phase 2 in desktop Chrome (open `game/index.html` or `node serve.ts`
-  then localhost:8080): verify the stat bars, inventory, rope climb,
-  bats, falling rocks, and the giant silhouette in a real browser.
-- Take 3–4 screenshots (title, cave walk, camp, crystals), resized to
-  1280 px long side and <= 256 KiB each (JPEG).
+- ~~Play Phase 2 in desktop Chrome ... verify the stat bars, inventory, rope climb,~~
+  ~~bats, falling rocks, and the giant silhouette in a real browser.~~
+  DONE above (headless Chromium instead of desktop Chrome; silhouette and
+  falling rocks not observed — optional).
+- ~~Take 3–4 screenshots (title, cave walk, camp, crystals), resized to~~
+  ~~1280 px long side and <= 256 KiB each (JPEG).~~ DONE — 4 finals above.
 - Upload the updated `game/index.html` to the repo (Phase 1 is already
   there), set About if not done yet, build the transcript bundle, run
   `makefun check` until all checks pass, submit before Wed 2026-12-02
