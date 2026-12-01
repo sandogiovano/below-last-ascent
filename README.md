@@ -11,7 +11,7 @@ A cave-in has sealed the only way out. You are an explorer trapped far
 below the surface in an enormous limestone cave. Walk. Climb. Follow
 the light — and find another way back to the surface.
 
-## The game (Phase 1)
+## The game (Phase 1 + Phase 2)
 
 - **One playable cave scene**: a 7200 px wide limestone cave, much wider
   than the screen, with stepped ground, rock ledges, and vertical variation.
@@ -32,13 +32,46 @@ the light — and find another way back to the surface.
 - **Menu**: New Game / Continue (resumes from a localStorage save),
   pause (P / Esc), restart (R).
 
+### Phase 2 — survival systems (new)
+
+- **Survival stats** (HUD bars, top-left): Health, Hunger (~8 min from
+  full), Thirst (~6 min, drains slightly faster), Stamina. Sprinting and
+  climbing drain stamina and extra hunger; at 0 stamina you are exhausted
+  and cannot sprint or jump until stamina recovers above 20. Hunger or
+  thirst at 0 drains health; at 0 health the death screen offers
+  "Restart from Checkpoint" (respawn at the survey marker with 60/60/60,
+  inventory kept).
+- **Inventory** (I or Tab; the world pauses while the pack is open) with a
+  HUD hotbar: Rope, Food ration, Water bottle, Bandage. Pickups glow in
+  the dark and are collected by walking over them.
+- **Rope climbing**: 2 rope anchors (near the camp ledge at x 1560, and
+  deep in the cave at x 6250). With a rope, E secures it (consumes 1) and
+  W / S climbs — up to high ledges holding loot. Without a rope, E tells
+  you to find one.
+- **Bats** (3 perches): hang until you come close, then swoop in a sine
+  path for 10 damage (1 s invulnerability after a hit), then fly home and
+  rest. They fear light and never swoop while you stand in the campfire /
+  lantern light — retreating to camp is a real defence.
+- **Falling rocks** (2 danger zones, x 3000–3400 and 5400–5800): a dust
+  puff + "!" warns 0.6 s before a rock drops (15 damage, then it
+  shatters). Rocks never fall on the camp or the checkpoint.
+- **Atmosphere**: drips now splash into expanding ripples with a faint
+  glint, 3 slow-drifting fog banks cross the midground, and a giant
+  hunched silhouette with glowing eyes very rarely drifts across the far
+  background ("Something vast moves in the dark...") — ambience only, it
+  never approaches or attacks.
+
 ## Controls
 
 | Key | Action |
 | --- | ------ |
 | A / D or ← / → | Move |
+| Shift (hold) | Sprint (drains stamina) |
 | Space | Jump |
-| E | Interact |
+| E | Interact / climb at a rope anchor (uses 1 rope) |
+| W / S or ↑ / ↓ | Climb up / down while on a rope |
+| I or Tab | Open / close inventory (pauses the world) |
+| 1 / 2 / 3 | Eat ration (+35 Hunger, +5 Health) / drink water (+40 Thirst) / use bandage (+30 Health) |
 | P / Esc | Pause |
 | R | Restart expedition |
 
