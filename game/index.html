@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BELOW: THE LAST ASCENT — Phase 1</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #05070a; height: 100%; overflow: hidden; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #d8cfc0; }
+  #wrap { position: relative; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100vw; height: 100vh; background: #05070a; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at 50% 40%, rgba(10,14,20,.55), rgba(2,3,5,.92));
+    z-index: 5; }
+  .hidden { display: none !important; }
+  h1 { font-size: clamp(34px, 6vw, 72px); letter-spacing: .18em; color: #e8dcc3;
+    text-shadow: 0 0 24px rgba(120,180,220,.45), 0 2px 0 #000; font-weight: normal; }
+  h1 small { display: block; font-size: clamp(13px, 2vw, 20px); letter-spacing: .55em;
+    color: #8fb4c9; margin-top: 10px; }
+  .sub { margin: 18px 0 30px; max-width: 560px; line-height: 1.6; color: #a99e8a;
+    font-size: clamp(14px, 1.8vw, 17px); padding: 0 20px; }
+  .btn { font-family: Georgia, serif; font-size: 18px; letter-spacing: .14em;
+    color: #f0e6cf; background: rgba(40,52,66,.85); border: 1px solid #7a8a99;
+    padding: 13px 42px; margin: 7px; cursor: pointer; min-width: 280px;
+    text-transform: uppercase; }
+  .btn:hover, .btn:focus { background: rgba(70,95,120,.9); border-color: #cfe3ef;
+    outline: none; box-shadow: 0 0 18px rgba(140,190,230,.35); }
+  .btn.primary { background: rgba(96,74,32,.85); border-color: #c9a35a; }
+  .btn.primary:hover { background: rgba(140,108,48,.9); }
+  .hint { margin-top: 26px; font-size: 13px; color: #6f7a80; letter-spacing: .08em; }
+  /* HUD */
+  #hud { position: absolute; top: 0; left: 0; right: 0; display: flex;
+    justify-content: space-between; padding: 14px 18px; z-index: 4;
+    pointer-events: none; font-size: 15px; letter-spacing: .06em;
+    text-shadow: 0 1px 3px #000; }
+  #objective { color: #e8dcc3; }
+  #depth { color: #8fb4c9; }
+  #controlsHint { position: absolute; bottom: 12px; left: 18px; z-index: 4;
+    font-size: 13px; color: #7d8891; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  /* Interact prompt + message toast */
+  #prompt { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%);
+    z-index: 4; background: rgba(10,14,18,.85); border: 1px solid #c9a35a;
+    color: #f0e6cf; padding: 10px 22px; font-size: 16px; letter-spacing: .08em;
+    pointer-events: none; }
+  #toast { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%);
+    z-index: 4; background: rgba(10,14,18,.92); border: 1px solid #5a6b78;
+    color: #d8cfc0; padding: 14px 26px; font-size: 16px; line-height: 1.5;
+    max-width: 520px; text-align: center; pointer-events: none; }
+  #pauseTitle { font-size: 42px; letter-spacing: .2em; color: #e8dcc3; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="objective">Objective: find a way back to the surface</div>
+    <div id="depth">Depth: 0 m</div>
+  </div>
+  <div id="controlsHint" class="hidden">A / D or &larr; / &rarr; move &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; E interact &nbsp;·&nbsp; P pause &nbsp;·&nbsp; R restart</div>
+  <div id="prompt" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+
+  <div id="menu" class="overlay">
+    <h1>BELOW<small>THE LAST ASCENT</small></h1>
+    <p class="sub">A cave-in has sealed the only way out. You are an explorer,
+      trapped far below the surface in an enormous limestone cave.
+      Walk. Climb. Follow the light.</p>
+    <button id="btnNew" class="btn primary">New Game</button>
+    <button id="btnContinue" class="btn">Continue</button>
+    <p class="hint">A / D move &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; E interact &nbsp;·&nbsp; P pause</p>
+    <p id="saveNote" class="hint"></p>
+  </div>
+
+  <div id="pauseMenu" class="overlay hidden">
+    <div id="pauseTitle">PAUSED</div>
+    <p class="sub">The cave waits. The dark does not hurry.</p>
+    <button id="btnResume" class="btn primary">Resume</button>
+    <button id="btnRestart" class="btn">Restart Expedition</button>
+    <button id="btnQuitMenu" class="btn">Main Menu</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================================
+   BELOW: THE LAST ASCENT — Phase 1
+   Single-file canvas 2D game. Vanilla JS, no libraries, no external assets.
+   Sections (modular — Phase 2 adds survival/inventory/checkpoints/zones here):
+     1. CONFIG & utils        2. INPUT
+     3. LEVEL DATA            4. PHYSICS & COLLISION
+     5. CAMERA                6. PARTICLES & ATMOSPHERE
+     7. ENTITIES / INTERACT   8. RENDERING (layers + lighting)
+     9. SAVE                  10. UI / MENU / GAME LOOP
+   ========================================================================= */
+
+/* ---------------- 1. CONFIG & utils ---------------- */
+const VIEW_W = 1280, VIEW_H = 720;
+const WORLD_W = 7200, WORLD_H = 1080;
+const SAVE_KEY = 'below_last_ascent_save_v1';
+
+// Physics tuning (px, seconds) — verified in the Node test (see BUILD-NOTES.md):
+//   gravity 2200, jumpVel -820  => jump height ~153 px, so ledges rise <= 140 px.
+//   moveSpeed 300, player 34 x 54.
+const PHYS = { gravity: 2200, jumpVel: -820, moveSpeed: 300, maxFall: 950,
+               accelGround: 2600, accelAir: 1800, friction: 2200,
+               coyote: 0.10, jumpBuffer: 0.12 };
+
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function mulberry32(seed) { // deterministic RNG for rock speckles / stalactites
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(20261201);
+
+/* ---------------- 2. INPUT ---------------- */
+const keys = {};           // held keys, by e.code
+let jumpQueued = false;    // set on keydown, consumed by physics (jump buffer)
+let interactPressed = false;
+const KEYMAP = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
+                 jump: ['Space'], interact: ['KeyE'],
+                 pause: ['KeyP', 'Escape'], restart: ['KeyR'] };
+function keyHeld(names) { return names.some(n => keys[n]); }
+
+window.addEventListener('keydown', e => {
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (!e.repeat) {
+    if (KEYMAP.jump.includes(e.code)) jumpQueued = true;
+    if (KEYMAP.interact.includes(e.code)) interactPressed = true;
+    if (KEYMAP.pause.includes(e.code)) onPauseKey();
+    if (KEYMAP.restart.includes(e.code)) onRestartKey();
+  }
+  keys[e.code] = true;
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+/* ---------------- 3. LEVEL DATA ---------------- */
+// Solids are axis-aligned rects {x, y, w, h}. Ground segments form the cave
+// floor (tops step up/down by <= 140 px so every ledge is jump-reachable);
+// floating ledges are rock shelves; the entrance wall is impassable.
+const SOLIDS = [
+  // blocked entrance: collapsed rock wall, x 0..150, from y 480 to floor.
+  { x: 0, y: 480, w: 150, h: 600 },
+  // ground segments (floor tops: 920, 880, 920, 900, 860)
+  { x: 150, y: 920, w: 1250, h: 160 },
+  { x: 1400, y: 880, w: 1200, h: 200 },
+  { x: 2600, y: 920, w: 1200, h: 160 },
+  { x: 3800, y: 900, w: 1400, h: 180 },
+  { x: 5200, y: 860, w: 1850, h: 220 },
+  // far wall: the passage onward is sealed (Phase 1 end).
+  { x: 7050, y: 420, w: 150, h: 660 },
+  // floating rock ledges (rise <= 140 px from the surface below).
+  // oneWay: jumped through from below, landed on from above — the
+  // platformer standard; ground and walls stay fully solid.
+  { x: 900, y: 790, w: 300, h: 26, oneWay: true },
+  { x: 1500, y: 750, w: 300, h: 26, oneWay: true },
+  { x: 2100, y: 750, w: 300, h: 26, oneWay: true },
+  { x: 2700, y: 790, w: 300, h: 26, oneWay: true },
+  { x: 3300, y: 790, w: 250, h: 26, oneWay: true },
+  { x: 4200, y: 770, w: 300, h: 26, oneWay: true },
+  { x: 4700, y: 770, w: 300, h: 26, oneWay: true },
+  { x: 5600, y: 730, w: 300, h: 26, oneWay: true },
+  { x: 6100, y: 730, w: 300, h: 26, oneWay: true },
+  { x: 6650, y: 730, w: 300, h: 26, oneWay: true },
+];
+// Decorative rock speckles, precomputed per solid (stable across frames).
+const SPECKLES = SOLIDS.map(s => {
+  const r = mulberry32(s.x * 7 + s.y * 13 + 5);
+  const pts = [];
+  const n = Math.floor(s.w * s.h / 9000);
+  for (let i = 0; i < n; i++) pts.push({ x: r() * s.w, y: r() * s.h, s: 1 + r() * 3, a: 0.08 + r() * 0.22 });
+  return pts;
+});
+// Stalactites hanging from the cave ceiling (visual, y 0..~200).
+const STALACTITES = [];
+for (let i = 0; i < 90; i++) {
+  STALACTITES.push({ x: 60 + rng() * (WORLD_W - 120), len: 40 + rng() * 160, w: 14 + rng() * 30 });
+}
+// Stalagmites rising from the floor (visual; a few are solid-adjacent decor only).
+const STALAGMITES = [];
+for (let i = 0; i < 60; i++) {
+  STALAGMITES.push({ x: 200 + rng() * (WORLD_W - 400), h: 30 + rng() * 120, w: 16 + rng() * 34 });
+}
+/* ---------------- 4. PHYSICS & COLLISION ---------------- */
+// Player: AABB body. Collision resolves X first, then Y, against SOLIDS.
+// AABB overlap test used by both axes and by interact proximity.
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+const player = {
+  x: 400, y: 0, w: 34, h: 54, vx: 0, vy: 0,
+  facing: 1, onGround: false, coyote: 0, buffer: 0, walkPhase: 0,
+};
+
+function groundTopAt(x) { // floor height under an x (used for spawn placement)
+  let top = WORLD_H;
+  for (const s of SOLIDS) if (x >= s.x && x < s.x + s.w && s.y < top && s.h > 60) top = s.y;
+  return top;
+}
+function placePlayer(x) {
+  player.x = x; player.vx = 0; player.vy = 0;
+  player.y = groundTopAt(x) - player.h; player.onGround = true;
+}
+
+function stepPhysics(dt) {
+  // --- horizontal input ---
+  let dir = 0;
+  if (keyHeld(KEYMAP.left)) dir -= 1;
+  if (keyHeld(KEYMAP.right)) dir += 1;
+  const accel = player.onGround ? PHYS.accelGround : PHYS.accelAir;
+  if (dir !== 0) {
+    player.vx += dir * accel * dt;
+    player.vx = clamp(player.vx, -PHYS.moveSpeed, PHYS.moveSpeed);
+    player.facing = dir;
+    player.walkPhase += dt * Math.abs(player.vx) * 0.055;
+  } else {
+    const f = PHYS.friction * dt;
+    player.vx = Math.abs(player.vx) <= f ? 0 : player.vx - Math.sign(player.vx) * f;
+  }
+
+  // --- jumping: buffer + coyote time ---
+  if (jumpQueued) { player.buffer = PHYS.jumpBuffer; jumpQueued = false; }
+  else player.buffer -= dt;
+  player.coyote = player.onGround ? PHYS.coyote : player.coyote - dt;
+  if (player.buffer > 0 && player.coyote > 0) {
+    player.vy = PHYS.jumpVel;
+    player.onGround = false; player.coyote = 0; player.buffer = 0;
+  }
+
+  // --- gravity ---
+  player.vy = Math.min(player.vy + PHYS.gravity * dt, PHYS.maxFall);
+
+  // --- move X, resolve walls (with step-up assist for low ground steps) ---
+  player.x += player.vx * dt;
+  for (const s of SOLIDS) {
+    if (s.oneWay) continue; // jumped through from below; never a wall
+    if (rectsOverlap(player, s)) {
+      // Step-up: a solid whose top is at most 46 px above the player's feet
+      // and with headroom above it is a ground step, not a wall — climb it.
+      const feet = player.y + player.h;
+      const step = feet - s.y;
+      if (step > 0 && step <= 46) {
+        const raised = { x: player.x, y: s.y - player.h, w: player.w, h: player.h };
+        const headroom = !SOLIDS.some(o => o !== s && rectsOverlap(raised, o));
+        if (headroom) {
+          player.y = s.y - player.h; player.onGround = true;
+          continue;
+        }
+      }
+      if (player.vx > 0) player.x = s.x - player.w;
+      else if (player.vx < 0) player.x = s.x + s.w;
+      player.vx = 0;
+    }
+  }
+  player.x = clamp(player.x, 0, WORLD_W - player.w);
+
+  // --- move Y, resolve ground / ceilings ---
+  const prevFeet = player.y + player.h; // feet before this Y move
+  player.y += player.vy * dt;
+  player.onGround = false;
+  for (const s of SOLIDS) {
+    if (s.oneWay) {
+      // Land only when falling and the feet were above the ledge top.
+      if (player.vy <= 0 || prevFeet > s.y + 1) continue;
+      if (rectsOverlap(player, s)) {
+        player.y = s.y - player.h; player.onGround = true; player.vy = 0;
+      }
+      continue;
+    }
+    if (rectsOverlap(player, s)) {
+      if (player.vy > 0) { player.y = s.y - player.h; player.onGround = true; }
+      else if (player.vy < 0) { player.y = s.y + s.h; }
+      player.vy = 0;
+    }
+  }
+  if (player.y > WORLD_H - player.h) { // safety net: never fall out of the world
+    player.y = WORLD_H - player.h; player.vy = 0; player.onGround = true;
+  }
+}
+
+/* ---------------- 5. CAMERA ---------------- */
+const camera = { x: 0, y: 0 };
+function stepCamera(dt) {
+  // Smooth follow with look-ahead in the facing direction; clamped to the world.
+  const targetX = clamp(player.x + player.w / 2 - VIEW_W / 2 + player.facing * 90, 0, WORLD_W - VIEW_W);
+  const targetY = clamp(player.y + player.h / 2 - VIEW_H / 2, 0, WORLD_H - VIEW_H);
+  const t = 1 - Math.pow(0.0015, dt); // frame-rate independent smoothing
+  camera.x = lerp(camera.x, targetX, t);
+  camera.y = lerp(camera.y, targetY, t);
+}
+
+/* ---------------- 6. PARTICLES & ATMOSPHERE ---------------- */
+// Drifting fog motes + falling water drips. Purely ambient (Phase 2 may hook
+// drips into a water-collection mechanic; nothing here affects gameplay).
+const MOTES = [];
+for (let i = 0; i < 90; i++) {
+  MOTES.push({ x: rng() * WORLD_W, y: rng() * WORLD_H, r: 1 + rng() * 3,
+               vx: (rng() - 0.5) * 12, vy: -4 - rng() * 8, a: 0.05 + rng() * 0.12 });
+}
+const DRIPS = [];
+function stepAtmosphere(dt, time) {
+  for (const m of MOTES) {
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    if (m.y < 0) { m.y = WORLD_H; m.x = rng() * WORLD_W; }
+    if (m.x < 0) m.x = WORLD_W; if (m.x > WORLD_W) m.x = 0;
+  }
+  // Spawn a drip from a random stalactite every ~0.4 s.
+  if (Math.random() < dt * 2.5) {
+    const s = STALACTITES[Math.floor(Math.random() * STALACTITES.length)];
+    DRIPS.push({ x: s.x, y: s.len, vy: 0 });
+  }
+  for (let i = DRIPS.length - 1; i >= 0; i--) {
+    const d = DRIPS[i]; d.vy += 1400 * dt; d.y += d.vy * dt;
+    if (d.y > groundTopAt(d.x)) DRIPS.splice(i, 1);
+  }
+}
+
+/* ---------------- 7. ENTITIES / INTERACT ---------------- */
+// Interactables: campfire (camp note), blocked entrance, crystal cluster,
+// survey marker (checkpoint — saves the game). Prompt shows only in range.
+const INTERACTABLES = [
+  { id: 'camp', x: 430, y: 860, r: 110, label: 'E — Read the camp note',
+    text: 'Camp note: “Day 14. The entrance came down at dawn. Rations low. ' +
+          'If anyone reads this: the old survey maps mark a second shaft, ' +
+          'far to the east, past the crystal chamber. — M.”' },
+  { id: 'entrance', x: 165, y: 700, r: 120, label: 'E — Inspect the collapse',
+    text: 'Tons of fallen limestone seal the entrance. No way through — ' +
+          'not by hand, not with what you carry. There has to be another way up.' },
+  { id: 'crystals', x: 4850, y: 800, r: 130, label: 'E — Examine the crystals',
+    text: 'The crystals hum faintly, and their light pulses like a slow heartbeat. ' +
+          'They were not on any survey map. Something down here is… awake.' },
+  { id: 'survey', x: 3600, y: 880, r: 110, label: 'E — Read the survey marker',
+    text: 'Survey marker, 1962: “Shaft B — 400 m east. Airflow confirmed.” ' +
+          'Checkpoint saved. The way on is east.' },
+];
+let nearInteractable = null;
+let checkpointX = null; // set when the survey marker is used
+
+function nearestInteractable() {
+  const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+  for (const it of INTERACTABLES) {
+    const dx = cx - it.x, dy = cy - it.y;
+    if (dx * dx + dy * dy < it.r * it.r) return it;
+  }
+  return null;
+}
+function stepInteract() {
+  nearInteractable = nearestInteractable();
+  if (interactPressed) {
+    interactPressed = false;
+    if (nearInteractable) {
+      showToast(nearInteractable.text);
+      if (nearInteractable.id === 'survey') { checkpointX = 3600; saveGame(); }
+      if (nearInteractable.id === 'camp') saveGame(); // reaching camp saves too
+    }
+  }
+}
+/* ---------------- 8. RENDERING ---------------- */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function drawBackground() {
+  // Deep cave gradient.
+  const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  g.addColorStop(0, '#0a0d13'); g.addColorStop(0.6, '#07090d'); g.addColorStop(1, '#04050a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // Parallax 0.25: distant cave silhouettes (huge arches, far wall).
+  ctx.save();
+  ctx.translate(-camera.x * 0.25, -camera.y * 0.25);
+  ctx.fillStyle = '#10141c';
+  for (let i = 0; i < 14; i++) {
+    const x = i * 560 + 80, w = 420 + (i % 3) * 120, h = 420 + (i % 4) * 90;
+    ctx.beginPath();
+    ctx.moveTo(x, VIEW_H + 200);
+    ctx.quadraticCurveTo(x + w / 2, VIEW_H - h, x + w, VIEW_H + 200);
+    ctx.fill();
+  }
+  // Faint cold glow from a distant opening, far to the right.
+  const glow = ctx.createRadialGradient(6900, 240, 10, 6900, 240, 420);
+  glow.addColorStop(0, 'rgba(150,190,220,0.14)'); glow.addColorStop(1, 'rgba(150,190,220,0)');
+  ctx.fillStyle = glow; ctx.fillRect(6400, -200, 1000, 900);
+  ctx.restore();
+}
+
+function drawMidground() {
+  // Parallax 0.55: mid-distance rock shelves and hanging formations.
+  ctx.save();
+  ctx.translate(-camera.x * 0.55, -camera.y * 0.55);
+  ctx.fillStyle = '#141a23';
+  for (let i = 0; i < 26; i++) {
+    const x = i * 300 + 40, h = 120 + ((i * 37) % 180);
+    ctx.beginPath();
+    ctx.moveTo(x, 0); ctx.lineTo(x + 90, 0); ctx.lineTo(x + 45, h); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#12171f';
+  for (let i = 0; i < 20; i++) {
+    const x = i * 380 + 120, h = 90 + ((i * 53) % 150);
+    ctx.beginPath();
+    ctx.moveTo(x, VIEW_H + 200); ctx.lineTo(x + 110, VIEW_H + 200); ctx.lineTo(x + 55, VIEW_H + 200 - h);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRock(s, speckles, time) {
+  // Limestone body: dark base, speckles, wet top edge highlight.
+  ctx.fillStyle = '#1d222b';
+  ctx.fillRect(s.x, s.y, s.w, s.h);
+  ctx.fillStyle = '#232a36';
+  ctx.fillRect(s.x, s.y, s.w, 6); // top face catches the lamp
+  ctx.fillStyle = 'rgba(180,200,220,0.10)';
+  ctx.fillRect(s.x, s.y, s.w, 2); // wet sheen
+  for (const p of speckles) {
+    ctx.fillStyle = 'rgba(200,210,225,' + p.a + ')';
+    ctx.fillRect(s.x + p.x, s.y + p.y, p.s, p.s);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(s.x, s.y + s.h - 10, s.w, 10);
+}
+
+function drawStalactites() {
+  ctx.fillStyle = '#181e28';
+  for (const s of STALACTITES) {
+    ctx.beginPath();
+    ctx.moveTo(s.x - s.w / 2, 0); ctx.lineTo(s.x + s.w / 2, 0);
+    ctx.lineTo(s.x, s.len); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#141a23';
+  for (const s of STALAGMITES) {
+    const top = groundTopAt(s.x);
+    ctx.beginPath();
+    ctx.moveTo(s.x - s.w / 2, top); ctx.lineTo(s.x + s.w / 2, top);
+    ctx.lineTo(s.x, top - s.h); ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawCrystals(time) {
+  // Supernatural hint: teal crystals with a slow pulsing glow (visual only).
+  const pulse = 0.55 + 0.45 * Math.sin(time * 1.4);
+  const clusters = [{ x: 4850, y: 900, s: 1 }, { x: 4920, y: 900, s: 0.7 }, { x: 6300, y: 860, s: 0.8 }];
+  for (const c of clusters) {
+    const glow = ctx.createRadialGradient(c.x, c.y - 40, 4, c.x, c.y - 40, 130 * c.s);
+    glow.addColorStop(0, 'rgba(90,220,200,' + (0.30 * pulse) + ')');
+    glow.addColorStop(1, 'rgba(90,220,200,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(c.x - 140, c.y - 170, 280, 260);
+    ctx.fillStyle = '#3fae9e';
+    for (let i = 0; i < 4; i++) {
+      const bx = c.x - 30 + i * 20, bh = (50 + i * 14) * c.s;
+      ctx.beginPath();
+      ctx.moveTo(bx - 9, c.y); ctx.lineTo(bx + 9, c.y); ctx.lineTo(bx + 2, c.y - bh);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(200,255,240,0.7)';
+    ctx.fillRect(c.x - 4, c.y - 78 * c.s, 3, 30 * c.s);
+  }
+}
+
+function drawCamp(time) {
+  // Expedition camp: tent, crates, lantern, campfire, ropes — at x 300..680.
+  const gy = 920;
+  // Tent (orange canvas, dark in the gloom).
+  ctx.fillStyle = '#5a3a22';
+  ctx.beginPath(); ctx.moveTo(330, gy); ctx.lineTo(390, gy - 78); ctx.lineTo(450, gy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7a4a28';
+  ctx.beginPath(); ctx.moveTo(390, gy - 78); ctx.lineTo(410, gy); ctx.lineTo(370, gy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a1a10'; ctx.fillRect(382, gy - 26, 16, 26);
+  // Crates.
+  ctx.fillStyle = '#4a3a26';
+  ctx.fillRect(500, gy - 34, 40, 34); ctx.fillRect(545, gy - 26, 34, 26);
+  ctx.strokeStyle = '#2e2415'; ctx.lineWidth = 2;
+  ctx.strokeRect(500, gy - 34, 40, 34); ctx.strokeRect(545, gy - 26, 34, 26);
+  // Coiled rope.
+  ctx.strokeStyle = '#8a6f45'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(600, gy - 8, 12, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(600, gy - 8, 6, 0, Math.PI * 2); ctx.stroke();
+  // Campfire: stones + logs + flickering flame + warm glow.
+  const flick = 0.75 + 0.25 * Math.sin(time * 9) * Math.sin(time * 5.3);
+  const fg = ctx.createRadialGradient(470, gy - 30, 4, 470, gy - 30, 120);
+  fg.addColorStop(0, 'rgba(255,170,60,' + (0.34 * flick) + ')'); fg.addColorStop(1, 'rgba(255,170,60,0)');
+  ctx.fillStyle = fg; ctx.fillRect(350, gy - 150, 240, 170);
+  ctx.fillStyle = '#3a3f46';
+  for (let i = 0; i < 6; i++) ctx.fillRect(448 + i * 9, gy - 8, 8, 8);
+  ctx.fillStyle = '#5a3a1a';
+  ctx.fillRect(452, gy - 16, 36, 6); ctx.fillRect(452, gy - 12, 36, 6);
+  ctx.fillStyle = 'rgba(255,' + Math.floor(140 + 60 * flick) + ',40,0.95)';
+  ctx.beginPath();
+  ctx.moveTo(458, gy - 14); ctx.quadraticCurveTo(470, gy - 44 * flick, 482, gy - 14);
+  ctx.closePath(); ctx.fill();
+  // Lantern on a crate, warm point light.
+  ctx.fillStyle = '#2c2c30'; ctx.fillRect(616, gy - 52, 14, 22);
+  ctx.fillStyle = 'rgba(255,200,90,0.95)'; ctx.fillRect(619, gy - 48, 8, 14);
+  const lg = ctx.createRadialGradient(623, gy - 40, 2, 623, gy - 40, 70);
+  lg.addColorStop(0, 'rgba(255,200,90,0.28)'); lg.addColorStop(1, 'rgba(255,200,90,0)');
+  ctx.fillStyle = lg; ctx.fillRect(553, gy - 110, 140, 140);
+  // Blocked entrance: collapsed rock pile at x 0..150.
+  ctx.fillStyle = '#232830';
+  ctx.beginPath();
+  ctx.moveTo(0, 1080); ctx.lineTo(0, 640); ctx.lineTo(60, 540); ctx.lineTo(120, 600);
+  ctx.lineTo(150, 700); ctx.lineTo(150, 1080); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2e3542';
+  ctx.beginPath(); ctx.arc(70, 620, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(110, 700, 32, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(45, 760, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,120,60,0.8)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(20, 640); ctx.lineTo(60, 700); ctx.lineTo(100, 660); ctx.stroke();
+  // Survey marker (checkpoint flag) at x 3600.
+  ctx.fillStyle = '#3a3f46'; ctx.fillRect(3598, 880 - 60, 4, 60);
+  ctx.fillStyle = checkpointX ? '#4caf6d' : '#c9a35a';
+  ctx.beginPath(); ctx.moveTo(3602, 880 - 60); ctx.lineTo(3632, 880 - 50); ctx.lineTo(3602, 880 - 40);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawPlayer(time) {
+  // Explorer: hooded figure, backpack, headlamp — drawn in code, no assets.
+  const px = player.x, py = player.y;
+  const bob = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.walkPhase) * 2 : 0;
+  const f = player.facing;
+  ctx.save();
+  ctx.translate(px + player.w / 2, py + player.h + bob * 0.3);
+  ctx.scale(f, 1);
+  // Legs (walk cycle).
+  ctx.strokeStyle = '#2e2a24'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  const sw = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.walkPhase) * 7 : 0;
+  ctx.beginPath(); ctx.moveTo(-4, -22); ctx.lineTo(-4 + sw, 0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(4, -22); ctx.lineTo(4 - sw, 0); ctx.stroke();
+  // Body: jacket.
+  ctx.fillStyle = '#6b4a2a';
+  ctx.fillRect(-11, -46, 22, 26);
+  // Backpack (behind, on the -x side when facing right).
+  ctx.fillStyle = '#4a3220';
+  ctx.fillRect(-17, -44, 8, 22);
+  ctx.fillStyle = '#8a6f45'; ctx.fillRect(-17, -36, 8, 3);
+  // Arm reaching forward.
+  ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(6, -40); ctx.lineTo(14, -30); ctx.stroke();
+  // Head + hood.
+  ctx.fillStyle = '#c9a184';
+  ctx.fillRect(-7, -54, 14, 10);
+  ctx.fillStyle = '#5a4026';
+  ctx.beginPath(); ctx.arc(0, -50, 10, Math.PI, 0); ctx.fill();
+  ctx.fillRect(-10, -52, 20, 6);
+  // Headlamp: bright lens + beam origin.
+  ctx.fillStyle = '#ffe9a8';
+  ctx.fillRect(6, -52, 5, 5);
+  ctx.restore();
+}
+
+function drawLighting(time) {
+  // Darkness: a radial gradient centred on the player, transparent inside
+  // the lamp radius, near-opaque outside it. Then a warm cone ahead.
+  const sx = player.x + player.w / 2 - camera.x;
+  const sy = player.y + player.h / 2 - camera.y;
+  const dark = ctx.createRadialGradient(sx, sy, 60, sx, sy, 420);
+  dark.addColorStop(0, 'rgba(2,3,6,0)');
+  dark.addColorStop(0.55, 'rgba(2,3,6,0.55)');
+  dark.addColorStop(1, 'rgba(2,3,6,0.94)');
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // Headlamp cone in the facing direction.
+  ctx.save();
+  ctx.translate(sx, sy - 6);
+  ctx.rotate(player.facing === 1 ? 0 : Math.PI);
+  const cone = ctx.createLinearGradient(0, 0, 380, 0);
+  cone.addColorStop(0, 'rgba(255,230,160,0.20)');
+  cone.addColorStop(1, 'rgba(255,230,160,0)');
+  ctx.fillStyle = cone;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(380, -70); ctx.lineTo(380, 70); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // Foreground silhouette: near rock edges at the screen borders (parallax 1.25).
+  ctx.save();
+  ctx.translate(-camera.x * 1.25 % 900, 0);
+  ctx.fillStyle = 'rgba(2,3,5,0.85)';
+  ctx.beginPath();
+  ctx.moveTo(-100, VIEW_H); ctx.lineTo(-100, 560); ctx.lineTo(60, 480); ctx.lineTo(180, 620); ctx.lineTo(320, VIEW_H);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(900, VIEW_H); ctx.lineTo(980, 540); ctx.lineTo(1120, 470); ctx.lineTo(1280, 600); ctx.lineTo(1380, VIEW_H);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawMotes() {
+  ctx.fillStyle = '#cfe0ea';
+  for (const m of MOTES) {
+    const sx = m.x - camera.x, sy = m.y - camera.y;
+    if (sx < -10 || sx > VIEW_W + 10 || sy < -10 || sy > VIEW_H + 10) continue;
+    ctx.globalAlpha = m.a;
+    ctx.beginPath(); ctx.arc(sx, sy, m.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(180,210,230,0.8)';
+  for (const d of DRIPS) {
+    const sx = d.x - camera.x, sy = d.y - camera.y;
+    if (sx < 0 || sx > VIEW_W || sy < 0 || sy > VIEW_H) continue;
+    ctx.fillRect(sx, sy, 2, 7);
+  }
+}
+
+function render(time) {
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  drawBackground();
+  drawMidground();
+  ctx.save();
+  ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+  drawStalactites();
+  for (let i = 0; i < SOLIDS.length; i++) drawRock(SOLIDS[i], SPECKLES[i], time);
+  drawCrystals(time);
+  drawCamp(time);
+  drawPlayer(time);
+  ctx.restore();
+  drawMotes();
+  drawLighting(time);
+}
+
+/* ---------------- 9. SAVE ---------------- */
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    return (typeof s.x === 'number') ? s : null;
+  } catch (e) { return null; }
+}
+function saveGame() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      x: Math.round(player.x), y: Math.round(player.y),
+      checkpointX: checkpointX, savedAt: new Date().toISOString(),
+    }));
+  } catch (e) { /* storage unavailable — the game still plays */ }
+}
+/* ---------------- 10. UI / MENU / GAME LOOP ---------------- */
+const $ = id => document.getElementById(id);
+const menuEl = $('menu'), pauseEl = $('pauseMenu'), hudEl = $('hud'),
+      hintEl = $('controlsHint'), promptEl = $('prompt'), toastEl = $('toast'),
+      depthEl = $('depth'), saveNoteEl = $('saveNote');
+
+let state = 'menu'; // 'menu' | 'playing' | 'paused'
+let toastTimer = null;
+let lastTime = 0;
+
+function showToast(text, ms) {
+  toastEl.textContent = text;
+  toastEl.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms || 6000);
+}
+function refreshSaveNote() {
+  const s = loadSave();
+  saveNoteEl.textContent = s
+    ? 'Saved expedition found — Continue resumes at ' + Math.round(s.x) + ' m into the cave.'
+    : 'No saved expedition yet — Continue starts a new game.';
+}
+function startGame(fromSave) {
+  const s = fromSave ? loadSave() : null;
+  checkpointX = s && s.checkpointX ? s.checkpointX : null;
+  placePlayer(s ? s.x : 400);
+  camera.x = clamp(player.x + player.w / 2 - VIEW_W / 2, 0, WORLD_W - VIEW_W);
+  camera.y = clamp(player.y + player.h / 2 - VIEW_H / 2, 0, WORLD_H - VIEW_H);
+  menuEl.classList.add('hidden');
+  pauseEl.classList.add('hidden');
+  hudEl.classList.remove('hidden');
+  hintEl.classList.remove('hidden');
+  state = 'playing';
+  lastTime = performance.now();
+  if (s) showToast('Expedition resumed — the cave remembers where you stopped.', 4000);
+}
+function quitToMenu() {
+  state = 'menu';
+  pauseEl.classList.add('hidden');
+  hudEl.classList.add('hidden');
+  hintEl.classList.add('hidden');
+  promptEl.classList.add('hidden');
+  toastEl.classList.add('hidden');
+  menuEl.classList.remove('hidden');
+  refreshSaveNote();
+}
+function onPauseKey() {
+  if (state === 'playing') {
+    state = 'paused';
+    pauseEl.classList.remove('hidden');
+  } else if (state === 'paused') {
+    state = 'playing';
+    pauseEl.classList.add('hidden');
+    lastTime = performance.now();
+  }
+}
+function onRestartKey() {
+  if (state === 'playing' || state === 'paused') {
+    pauseEl.classList.add('hidden');
+    startGame(false);
+    showToast('Expedition restarted from the camp.', 3000);
+  }
+}
+$('btnNew').addEventListener('click', () => startGame(false));
+$('btnContinue').addEventListener('click', () => {
+  if (loadSave()) startGame(true);
+  else { showToast('No saved expedition yet — starting a new one.'); startGame(false); }
+});
+$('btnResume').addEventListener('click', () => onPauseKey());
+$('btnRestart').addEventListener('click', () => onRestartKey());
+$('btnQuitMenu').addEventListener('click', () => quitToMenu());
+// Keyboard menu shortcuts: Enter = New Game, C = Continue.
+window.addEventListener('keydown', e => {
+  if (state !== 'menu' || e.repeat) return;
+  if (e.code === 'Enter') startGame(false);
+  if (e.code === 'KeyC') $('btnContinue').click();
+});
+
+function stepHUD() {
+  const depth = Math.round(180 + (player.y + player.h) * 0.32);
+  depthEl.textContent = 'Depth: ' + depth + ' m';
+  if (nearInteractable) {
+    promptEl.textContent = nearInteractable.label;
+    promptEl.classList.remove('hidden');
+  } else promptEl.classList.add('hidden');
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - lastTime) / 1000, 1 / 30);
+  lastTime = now;
+  if (state !== 'playing') { render(now / 1000); return; }
+  stepPhysics(dt);
+  stepCamera(dt);
+  stepAtmosphere(dt, now / 1000);
+  stepInteract();
+  stepHUD();
+  render(now / 1000);
+}
+
+// Boot: place the player at camp, show the menu, start the render loop.
+placePlayer(400);
+refreshSaveNote();
+requestAnimationFrame(loop);
+
+// Test hook (also used by the Node smoke test): exposes the live game state
+// without changing gameplay. Guarded so a missing `window` never breaks play.
+if (typeof window !== 'undefined') {
+  window.__BELOW__ = { player, camera, stepPhysics, stepCamera, SOLIDS, PHYS, placePlayer };
+}
+</script>
+</body>
+</html>
