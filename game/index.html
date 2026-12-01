@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BELOW: THE LAST ASCENT — Phase 1</title>
+<title>BELOW: THE LAST ASCENT — Phase 2</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: #05070a; height: 100%; overflow: hidden; }
@@ -30,13 +30,43 @@
   .btn.primary { background: rgba(96,74,32,.85); border-color: #c9a35a; }
   .btn.primary:hover { background: rgba(140,108,48,.9); }
   .hint { margin-top: 26px; font-size: 13px; color: #6f7a80; letter-spacing: .08em; }
-  /* HUD */
-  #hud { position: absolute; top: 0; left: 0; right: 0; display: flex;
-    justify-content: space-between; padding: 14px 18px; z-index: 4;
-    pointer-events: none; font-size: 15px; letter-spacing: .06em;
-    text-shadow: 0 1px 3px #000; }
-  #objective { color: #e8dcc3; }
-  #depth { color: #8fb4c9; }
+  /* PHASE2 — survival stats HUD (top-left) + inventory + death overlay */
+  #stats { position: absolute; top: 14px; left: 16px; z-index: 4; pointer-events: none;
+    background: rgba(6,10,16,0.78); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 10px 14px; min-width: 240px; }
+  .stat { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .slabel { width: 62px; font-size: 11px; letter-spacing: .12em; color: #9fb4c4; }
+  .bar { flex: 1; height: 9px; background: rgba(255,255,255,0.10); border-radius: 5px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 5px; transition: width .2s; }
+  .fill.hp { background: #d84a3a; } .fill.hunger { background: #e8821e; }
+  .fill.thirst { background: #3f9fd8; } .fill.stam { background: #4caf6d; }
+  .fill.low { animation: blink 0.7s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.35; } }
+  .num { width: 26px; text-align: right; font-size: 12px; color: #d8cfc0; }
+  #hotbar { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.12);
+    font-size: 12px; color: #c9c2b2; letter-spacing: .04em; }
+  #inventory { background: rgba(4,6,10,0.88); z-index: 6; }
+  #inventory h2 { font-size: 26px; letter-spacing: .3em; color: #e8dcc3; margin-bottom: 6px; }
+  #invList { text-align: left; font-size: 16px; line-height: 2.0; color: #d8cfc0; min-width: 320px; }
+  #invList button { font-family: Georgia, serif; font-size: 15px; color: #f0e6cf;
+    background: rgba(40,52,66,.85); border: 1px solid #7a8a99; padding: 4px 14px;
+    margin-left: 10px; cursor: pointer; }
+  #invList button:hover { background: rgba(70,95,120,.9); }
+  #deathTitle { font-size: clamp(28px, 5vw, 52px); letter-spacing: .18em; color: #d84a3a;
+    text-shadow: 0 0 24px rgba(216,74,58,.4), 0 2px 0 #000; margin-bottom: 8px; }
+  /* HUD — top-right dark rounded zone panel (reference style) */
+  #hud { position: absolute; top: 14px; right: 16px; z-index: 4;
+    pointer-events: none; }
+  #zonePanel { background: rgba(6, 10, 16, 0.82); border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 14px; padding: 12px 18px 12px 16px; min-width: 310px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55); }
+  .zoneLine { display: flex; align-items: center; gap: 9px; font-size: 17px;
+    color: #f2ede2; letter-spacing: .03em; line-height: 1.5; }
+  .zoneLine strong { font-weight: bold; }
+  .zoneLine.warn { color: #d9d4c8; font-size: 15px; }
+  .zoneLine svg { flex: 0 0 auto; }
+  #objective { margin-top: 6px; font-size: 13px; color: #9fb4c4; letter-spacing: .04em; }
+  #depth { font-size: 13px; color: #9fb4c4; letter-spacing: .04em; }
   #controlsHint { position: absolute; bottom: 12px; left: 18px; z-index: 4;
     font-size: 13px; color: #7d8891; text-shadow: 0 1px 3px #000; pointer-events: none; }
   /* Interact prompt + message toast */
@@ -56,10 +86,21 @@
   <canvas id="game" width="1280" height="720"></canvas>
 
   <div id="hud" class="hidden">
-    <div id="objective">Objective: find a way back to the surface</div>
-    <div id="depth">Depth: 0 m</div>
+    <div id="zonePanel">
+      <div class="zoneLine"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z" fill="#f2b04c"/><circle cx="12" cy="9" r="2.6" fill="#0a0e14"/></svg><strong>Zone: The Collapse</strong></div>
+      <div class="zoneLine warn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3 22 20H2L12 3z" fill="#f2b04c"/><rect x="11.1" y="9" width="1.8" height="5.4" fill="#0a0e14"/><rect x="11.1" y="16" width="1.8" height="1.8" fill="#0a0e14"/></svg>Survive the cave collapse</div>
+      <div id="objective">Objective: find a way back to the surface</div>
+      <div id="depth">Depth: 0 m</div>
+    </div>
   </div>
-  <div id="controlsHint" class="hidden">A / D or &larr; / &rarr; move &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; E interact &nbsp;·&nbsp; P pause &nbsp;·&nbsp; R restart</div>
+  <div id="stats" class="hidden">
+    <div class="stat"><span class="slabel">HEALTH</span><div class="bar"><div id="barHealth" class="fill hp"></div></div><span id="numHealth" class="num">100</span></div>
+    <div class="stat"><span class="slabel">HUNGER</span><div class="bar"><div id="barHunger" class="fill hunger"></div></div><span id="numHunger" class="num">100</span></div>
+    <div class="stat"><span class="slabel">THIRST</span><div class="bar"><div id="barThirst" class="fill thirst"></div></div><span id="numThirst" class="num">100</span></div>
+    <div class="stat"><span class="slabel">STAMINA</span><div class="bar"><div id="barStamina" class="fill stam"></div></div><span id="numStamina" class="num">100</span></div>
+    <div id="hotbar"></div>
+  </div>
+  <div id="controlsHint" class="hidden">A / D move &nbsp;·&nbsp; Shift sprint &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; E interact &nbsp;·&nbsp; I pack &nbsp;·&nbsp; 1/2/3 use items &nbsp;·&nbsp; P pause &nbsp;·&nbsp; R restart</div>
   <div id="prompt" class="hidden"></div>
   <div id="toast" class="hidden"></div>
 
@@ -70,7 +111,7 @@
       Walk. Climb. Follow the light.</p>
     <button id="btnNew" class="btn primary">New Game</button>
     <button id="btnContinue" class="btn">Continue</button>
-    <p class="hint">A / D move &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; E interact &nbsp;·&nbsp; P pause</p>
+    <p class="hint">A / D move &nbsp;·&nbsp; Shift sprint &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; E interact &nbsp;·&nbsp; I pack &nbsp;·&nbsp; P pause</p>
     <p id="saveNote" class="hint"></p>
   </div>
 
@@ -81,14 +122,35 @@
     <button id="btnRestart" class="btn">Restart Expedition</button>
     <button id="btnQuitMenu" class="btn">Main Menu</button>
   </div>
+
+  <div id="inventory" class="overlay hidden">
+    <h2>PACK</h2>
+    <p class="sub">What you carry. Rations, water and bandages are used with keys 1 / 2 / 3.<br>Rope is spent automatically when you climb at a rope anchor (E).</p>
+    <div id="invList"></div>
+    <p class="hint">I / Tab — close pack &nbsp;·&nbsp; 1 eat &nbsp;·&nbsp; 2 drink &nbsp;·&nbsp; 3 bandage</p>
+  </div>
+
+  <div id="deathMenu" class="overlay hidden">
+    <div id="deathTitle">YOU DID NOT MAKE IT OUT</div>
+    <p class="sub">The cave keeps its own. Your pack survives — you do not have to start empty.</p>
+    <button id="btnRespawn" class="btn primary">Restart from Checkpoint</button>
+    <button id="btnDeathMenu" class="btn">Main Menu</button>
+  </div>
 </div>
 
 <script>
 'use strict';
 /* =========================================================================
-   BELOW: THE LAST ASCENT — Phase 1
+   BELOW: THE LAST ASCENT — Phase 2
    Single-file canvas 2D game. Vanilla JS, no libraries, no external assets.
-   Sections (modular — Phase 2 adds survival/inventory/checkpoints/zones here):
+   VISUAL RESTYLE (2026-12-01, from the user's reference image): flat-vector
+   cinematic cave — deep blue-teal depth, warm amber lantern/campfire light,
+   orange-jacket explorer with yellow hard hat, wooden bridges/scaffolding,
+   top-right zone HUD panel. Gameplay, physics, level geometry, collision
+   and the darkness level in drawLighting are UNCHANGED by the restyle.
+   Phase 2 adds: survival stats, inventory + rope climbing, bats, falling
+   rocks, enhanced drips/fog and the giant background silhouette.
+   Sections (modular — Phase 3 can add more zones / the route to the surface):
      1. CONFIG & utils        2. INPUT
      3. LEVEL DATA            4. PHYSICS & COLLISION
      5. CAMERA                6. PARTICLES & ATMOSPHERE
@@ -99,7 +161,7 @@
 /* ---------------- 1. CONFIG & utils ---------------- */
 const VIEW_W = 1280, VIEW_H = 720;
 const WORLD_W = 7200, WORLD_H = 1080;
-const SAVE_KEY = 'below_last_ascent_save_v1';
+const SAVE_KEY = 'below_last_ascent_save_v2'; // v2: also stores stats, inventory, collected pickups
 
 // Physics tuning (px, seconds) — verified in the Node test (see BUILD-NOTES.md):
 //   gravity 2200, jumpVel -820  => jump height ~153 px, so ledges rise <= 140 px.
@@ -107,6 +169,18 @@ const SAVE_KEY = 'below_last_ascent_save_v1';
 const PHYS = { gravity: 2200, jumpVel: -820, moveSpeed: 300, maxFall: 950,
                accelGround: 2600, accelAir: 1800, friction: 2200,
                coyote: 0.10, jumpBuffer: 0.12 };
+
+/* ---------------- PHASE2: SURVIVAL TUNING (casual difficulty) ---------------- */
+// Drains are slow on purpose: ~8 min of hunger, ~6 min of thirst from full.
+// A careful player who picks things up will not starve in this level.
+const SURV = {
+  hungerDrain: 0.20, thirstDrain: 0.28,      // per second (base)
+  exertDrain: 0.15,                          // extra hunger drain while sprinting/climbing
+  staminaSprint: 16, staminaJump: 8, staminaClimb: 6, staminaRegen: 16, // per second
+  sprintMult: 1.5, exhaustedAt: 20,          // no sprint/jump below 0 until stamina > 20
+  starveDrain: 1.0,                           // health/s while hunger OR thirst is 0
+  batDamage: 10, rockDamage: 15, invulnTime: 1.0,
+};
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -131,12 +205,17 @@ const KEYMAP = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
 function keyHeld(names) { return names.some(n => keys[n]); }
 
 window.addEventListener('keydown', e => {
-  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
   if (!e.repeat) {
     if (KEYMAP.jump.includes(e.code)) jumpQueued = true;
     if (KEYMAP.interact.includes(e.code)) interactPressed = true;
     if (KEYMAP.pause.includes(e.code)) onPauseKey();
     if (KEYMAP.restart.includes(e.code)) onRestartKey();
+    // PHASE2: inventory + use-item keys (function declarations — hoisted).
+    if (e.code === 'KeyI' || e.code === 'Tab') toggleInventory();
+    if (e.code === 'Digit1') useItem('ration');
+    if (e.code === 'Digit2') useItem('water');
+    if (e.code === 'Digit3') useItem('bandage');
   }
   keys[e.code] = true;
 });
@@ -200,7 +279,84 @@ function rectsOverlap(a, b) {
 const player = {
   x: 400, y: 0, w: 34, h: 54, vx: 0, vy: 0,
   facing: 1, onGround: false, coyote: 0, buffer: 0, walkPhase: 0,
+  climb: null,     // PHASE2: anchor being climbed, or null
+  sprinting: false, // PHASE2: currently sprinting (drains stamina + hunger)
+  exhausted: false, // PHASE2: stamina hit 0 — no sprint/jump until it recovers
+  invuln: 0,        // PHASE2: seconds of post-hit invulnerability left
 };
+
+/* ---------------- PHASE2: SURVIVAL STATE ---------------- */
+// Stats (0..100) and inventory. All four stats are shown as HUD bars;
+// the hotbar under them shows item counts. Inventory survives death.
+const stats = { health: 100, hunger: 100, thirst: 100, stamina: 100 };
+const inv = { rope: 0, ration: 0, water: 0, bandage: 0 };
+const collected = new Set(); // pickup ids already taken (persisted in the save)
+let inventoryOpen = false;
+
+function addItem(type, n) {
+  inv[type] = (inv[type] || 0) + n;
+  updateHotbar();
+}
+function useItem(type) {
+  if (state !== 'playing') return;
+  if (type === 'ration') {
+    if (!inv.ration) { showToast('No food rations left.', 2500); return; }
+    if (stats.hunger >= 100 && stats.health >= 100) { showToast('Already full.', 2500); return; }
+    inv.ration--; stats.hunger = Math.min(100, stats.hunger + 35);
+    stats.health = Math.min(100, stats.health + 5);
+    showToast('Ate a ration. +35 Hunger, +5 Health.', 3000);
+  } else if (type === 'water') {
+    if (!inv.water) { showToast('No water left.', 2500); return; }
+    if (stats.thirst >= 100) { showToast('Not thirsty.', 2500); return; }
+    inv.water--; stats.thirst = Math.min(100, stats.thirst + 40);
+    showToast('Drank water. +40 Thirst.', 3000);
+  } else if (type === 'bandage') {
+    if (!inv.bandage) { showToast('No bandages left.', 2500); return; }
+    if (stats.health >= 100) { showToast('Already at full health.', 2500); return; }
+    inv.bandage--; stats.health = Math.min(100, stats.health + 30);
+    showToast('Bandaged up. +30 Health.', 3000);
+  }
+  updateHotbar(); if (inventoryOpen) renderInventory();
+}
+function damagePlayer(amount, source) {
+  if (state !== 'playing' || player.invuln > 0 || player.climb) return false;
+  stats.health = Math.max(0, stats.health - amount);
+  player.invuln = SURV.invulnTime;
+  showToast(source + ' — ' + amount + ' damage!', 2500);
+  if (stats.health <= 0) die();
+  return true;
+}
+function die() {
+  if (state !== 'playing') return;
+  state = 'dead';
+  $('deathMenu').classList.remove('hidden');
+  promptEl.classList.add('hidden');
+}
+function respawn() {
+  stats.health = 60; stats.hunger = 60; stats.thirst = 60; stats.stamina = 100;
+  player.exhausted = false; player.invuln = 2; player.climb = null; player.sprinting = false;
+  placePlayer(checkpointX || 400);
+  for (const b of BATS) { b.state = 'perch'; b.x = b.homeX; b.y = b.homeY; b.rest = 0; b.t = 0; }
+  ROCKS.length = 0;
+  for (const z of ROCK_ZONES) { z.timer = 4 + Math.random() * 6; z.warn = null; }
+  $('deathMenu').classList.add('hidden');
+  state = 'playing';
+  lastTime = performance.now();
+  showToast('You wake at the checkpoint, pack intact. The cave is not done with you.', 5000);
+}
+function stepSurvival(dt) {
+  if (player.invuln > 0) player.invuln -= dt;
+  const exerting = player.sprinting || !!player.climb;
+  stats.hunger = Math.max(0, stats.hunger - (SURV.hungerDrain + (exerting ? SURV.exertDrain : 0)) * dt);
+  stats.thirst = Math.max(0, stats.thirst - SURV.thirstDrain * dt);
+  if (!exerting) stats.stamina = Math.min(100, stats.stamina + SURV.staminaRegen * dt);
+  if (player.exhausted && stats.stamina >= SURV.exhaustedAt) player.exhausted = false;
+  let drain = 0;
+  if (stats.hunger <= 0) drain += SURV.starveDrain;
+  if (stats.thirst <= 0) drain += SURV.starveDrain;
+  if (drain > 0) stats.health = Math.max(0, stats.health - drain * dt);
+  if (stats.health <= 0) die();
+}
 
 function groundTopAt(x) { // floor height under an x (used for spawn placement)
   let top = WORLD_H;
@@ -214,13 +370,53 @@ function placePlayer(x) {
 
 function stepPhysics(dt) {
   // --- horizontal input ---
+  // PHASE2: rope climbing replaces normal movement while attached to an anchor.
+  if (player.climb) {
+    if (jumpQueued) { // Space drops off the rope with a small hop
+      jumpQueued = false;
+      const a = player.climb; player.climb = null;
+      player.vy = -320; player.onGround = false;
+      player.x = a.x - player.w / 2 + player.facing * 20;
+    } else {
+      let dy = 0;
+      if (keyHeld(['KeyW', 'ArrowUp'])) dy -= 1;
+      if (keyHeld(['KeyS', 'ArrowDown'])) dy += 1;
+      player.vx = 0; player.vy = dy * 140;
+      if (dy !== 0) {
+        stats.stamina = Math.max(0, stats.stamina - SURV.staminaClimb * dt);
+        if (stats.stamina <= 0) { player.exhausted = true; player.climb = null; }
+      }
+      player.y += player.vy * dt;
+      const a = player.climb;
+      if (a) {
+        if (player.y <= a.toY - player.h) { // reached the top — step onto the ledge
+          player.y = a.toY - player.h; player.climb = null;
+          player.onGround = true; player.vy = 0;
+          showToast('You made it up. The ledge holds something useful.', 3500);
+        } else if (player.y >= a.fromY - player.h) { // back on the ground
+          player.y = a.fromY - player.h; player.climb = null;
+          player.onGround = true; player.vy = 0;
+        }
+      }
+    }
+    return; // no gravity / collision while climbing
+  }
+
   let dir = 0;
   if (keyHeld(KEYMAP.left)) dir -= 1;
   if (keyHeld(KEYMAP.right)) dir += 1;
+  // PHASE2: hold Shift to sprint (1.5x speed, drains stamina; blocked while exhausted).
+  player.sprinting = dir !== 0 && (keys['ShiftLeft'] || keys['ShiftRight']) &&
+    !player.exhausted && stats.stamina > 0;
+  const speed = player.sprinting ? PHYS.moveSpeed * SURV.sprintMult : PHYS.moveSpeed;
+  if (player.sprinting) {
+    stats.stamina = Math.max(0, stats.stamina - SURV.staminaSprint * dt);
+    if (stats.stamina <= 0) { player.exhausted = true; player.sprinting = false; }
+  }
   const accel = player.onGround ? PHYS.accelGround : PHYS.accelAir;
   if (dir !== 0) {
     player.vx += dir * accel * dt;
-    player.vx = clamp(player.vx, -PHYS.moveSpeed, PHYS.moveSpeed);
+    player.vx = clamp(player.vx, -speed, speed);
     player.facing = dir;
     player.walkPhase += dt * Math.abs(player.vx) * 0.055;
   } else {
@@ -232,8 +428,11 @@ function stepPhysics(dt) {
   if (jumpQueued) { player.buffer = PHYS.jumpBuffer; jumpQueued = false; }
   else player.buffer -= dt;
   player.coyote = player.onGround ? PHYS.coyote : player.coyote - dt;
-  if (player.buffer > 0 && player.coyote > 0) {
+  // PHASE2: jumping costs stamina and is blocked while exhausted.
+  if (player.buffer > 0 && player.coyote > 0 && !player.exhausted && stats.stamina > 0) {
     player.vy = PHYS.jumpVel;
+    stats.stamina = Math.max(0, stats.stamina - SURV.staminaJump);
+    if (stats.stamina <= 0) player.exhausted = true;
     player.onGround = false; player.coyote = 0; player.buffer = 0;
   }
 
@@ -308,6 +507,28 @@ for (let i = 0; i < 90; i++) {
                vx: (rng() - 0.5) * 12, vy: -4 - rng() * 8, a: 0.05 + rng() * 0.12 });
 }
 const DRIPS = [];
+const RIPPLES = []; // PHASE2: expanding rings where a drip lands
+// PHASE2: slow-drifting layered fog banks (midground, visual only).
+const FOGBANKS = [
+  { x: 900, y: 430, rx: 430, ry: 90, vx: 9 },
+  { x: 3300, y: 300, rx: 520, ry: 110, vx: -7 },
+  { x: 5700, y: 500, rx: 460, ry: 100, vx: 6 },
+];
+// PHASE2: the giant silhouette — a vast hunched shape that rarely drifts
+// across the FAR background. Pure ambience: never approaches, never attacks.
+const monster = { next: 50, active: 0, x: 6800 };
+function stepMonster(dt) {
+  if (monster.active > 0) {
+    monster.active -= dt;
+    if (monster.active <= 0) monster.next = 55 + Math.random() * 45;
+  } else {
+    monster.next -= dt;
+    if (monster.next <= 0) {
+      monster.active = 6;
+      showToast('Something vast moves in the dark...', 5000);
+    }
+  }
+}
 function stepAtmosphere(dt, time) {
   for (const m of MOTES) {
     m.x += m.vx * dt; m.y += m.vy * dt;
@@ -321,7 +542,19 @@ function stepAtmosphere(dt, time) {
   }
   for (let i = DRIPS.length - 1; i >= 0; i--) {
     const d = DRIPS[i]; d.vy += 1400 * dt; d.y += d.vy * dt;
-    if (d.y > groundTopAt(d.x)) DRIPS.splice(i, 1);
+    if (d.y > groundTopAt(d.x)) { // PHASE2: splash ripple where the drip lands
+      RIPPLES.push({ x: d.x, y: groundTopAt(d.x), r: 3, a: 0.45 });
+      DRIPS.splice(i, 1);
+    }
+  }
+  for (let i = RIPPLES.length - 1; i >= 0; i--) {
+    const rp = RIPPLES[i]; rp.r += 26 * dt; rp.a -= 0.7 * dt;
+    if (rp.a <= 0) RIPPLES.splice(i, 1);
+  }
+  for (const f of FOGBANKS) { // PHASE2: fog banks drift and wrap around the world
+    f.x += f.vx * dt;
+    if (f.x - f.rx > WORLD_W) f.x = -f.rx;
+    if (f.x + f.rx < 0) f.x = WORLD_W + f.rx;
   }
 }
 
@@ -344,6 +577,7 @@ const INTERACTABLES = [
           'Checkpoint saved. The way on is east.' },
 ];
 let nearInteractable = null;
+let nearAnchor = null; // PHASE2: rope anchor in range (prompt shown in stepHUD)
 let checkpointX = null; // set when the survey marker is used
 
 function nearestInteractable() {
@@ -356,8 +590,23 @@ function nearestInteractable() {
 }
 function stepInteract() {
   nearInteractable = nearestInteractable();
+  nearAnchor = nearestAnchor();
   if (interactPressed) {
     interactPressed = false;
+    // PHASE2: rope anchors take priority over nearby interactables.
+    if (nearAnchor) {
+      if (inv.rope > 0) {
+        inv.rope--;
+        updateHotbar();
+        player.climb = nearAnchor;
+        player.x = nearAnchor.x - player.w / 2;
+        player.vx = 0; player.vy = 0;
+        showToast('Rope secured. W / S to climb. Space to let go.', 4000);
+      } else {
+        showToast('You need a rope to climb here. Search the cave — the camp had one coiled by the crates.', 5000);
+      }
+      return;
+    }
     if (nearInteractable) {
       showToast(nearInteractable.text);
       if (nearInteractable.id === 'survey') { checkpointX = 3600; saveGame(); }
@@ -365,19 +614,158 @@ function stepInteract() {
     }
   }
 }
+/* ---------------- PHASE2: PICKUPS, ROPE CLIMBING, THREATS ---------------- */
+// Pickups: visible, softly glowing; walk over them to collect.
+const PICKUPS = [
+  { id: 'rope1', type: 'rope', x: 700, y: 896 }, { id: 'rope2', type: 'rope', x: 1700, y: 856 },
+  { id: 'rope3', type: 'rope', x: 4400, y: 876 },
+  { id: 'food1', type: 'ration', x: 1100, y: 896 }, { id: 'food2', type: 'ration', x: 2100, y: 856 },
+  { id: 'food3', type: 'ration', x: 3500, y: 896 }, { id: 'food4', type: 'ration', x: 6000, y: 836 },
+  { id: 'water1', type: 'water', x: 1300, y: 896 }, { id: 'water2', type: 'water', x: 2900, y: 896 },
+  { id: 'water3', type: 'water', x: 4700, y: 876 }, { id: 'water4', type: 'water', x: 6600, y: 836 },
+  { id: 'band1', type: 'bandage', x: 2400, y: 856 }, { id: 'band2', type: 'bandage', x: 5800, y: 836 },
+  // Loot on the high ledges, reachable only by rope climbing:
+  { id: 'loot1', type: 'bandage', x: 1650, y: 726 }, { id: 'loot2', type: 'ration', x: 1730, y: 726 },
+  { id: 'loot3', type: 'rope', x: 6180, y: 706 }, { id: 'loot4', type: 'water', x: 6300, y: 706 },
+];
+const PICKUP_NAMES = { rope: 'Rope', ration: 'Food ration', water: 'Water bottle', bandage: 'Bandage' };
+function stepPickups() {
+  for (const p of PICKUPS) {
+    if (collected.has(p.id)) continue;
+    if (Math.abs((player.x + player.w / 2) - (p.x + 12)) < 42 &&
+        Math.abs((player.y + player.h) - (p.y + 24)) < 64) {
+      collected.add(p.id);
+      addItem(p.type, 1);
+      showToast('+1 ' + PICKUP_NAMES[p.type] + '  (' + inv[p.type] + ' in pack)', 2500);
+      saveGame();
+    }
+  }
+}
+// Rope anchors: vertical climbs. fromY = ground top, toY = ledge top above it.
+const ANCHORS = [
+  { id: 'anchor1', x: 1560, fromY: 880, toY: 750, label: 'rope anchor' },
+  { id: 'anchor2', x: 6250, fromY: 860, toY: 730, label: 'rope anchor' },
+];
+function nearestAnchor() {
+  if (player.climb) return null;
+  const cx = player.x + player.w / 2;
+  for (const a of ANCHORS) {
+    if (Math.abs(cx - a.x) < 90 && player.y + player.h > a.toY - 60 && player.y < a.fromY + 40) return a;
+  }
+  return null;
+}
+// Bats: hang at their perch until the player comes close, then swoop.
+// They fear light — they never swoop while the player stands in the
+// campfire/lantern light (within 260 px of the campfire at 470, 900).
+const CAMPFIRE = { x: 470, y: 900, lightR: 260 };
+const BATS = [
+  { homeX: 950, homeY: 700, x: 950, y: 700, state: 'perch', rest: 0, t: 0, vx: 0, vy: 0 },
+  { homeX: 4500, homeY: 690, x: 4500, y: 690, state: 'perch', rest: 0, t: 0, vx: 0, vy: 0 },
+  { homeX: 5900, homeY: 660, x: 5900, y: 660, state: 'perch', rest: 0, t: 0, vx: 0, vy: 0 },
+];
+function inCampLight(x, y) {
+  const dx = x - CAMPFIRE.x, dy = y - CAMPFIRE.y;
+  return dx * dx + dy * dy < CAMPFIRE.lightR * CAMPFIRE.lightR;
+}
+function stepBats(dt) {
+  const pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
+  for (const b of BATS) {
+    if (b.state === 'perch') {
+      const dx = pcx - b.x, dy = pcy - b.y;
+      if (dx * dx + dy * dy < 320 * 320 && !inCampLight(pcx, pcy)) {
+        b.state = 'swoop'; b.t = 0;
+      }
+    } else if (b.state === 'swoop') {
+      b.t += dt;
+      const dx = pcx - b.x, dy = pcy - b.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const wob = Math.sin(b.t * 6) * 40; // sine flight path
+      b.vx = dx / d * 260 - (dy / d) * wob;
+      b.vy = dy / d * 260 + (dx / d) * wob;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (rectsOverlap({ x: b.x - 14, y: b.y - 10, w: 28, h: 20 }, player)) {
+        damagePlayer(SURV.batDamage, 'A bat raked you');
+        b.state = 'return';
+      } else if (b.t > 4) b.state = 'return';
+    } else if (b.state === 'return') {
+      const dx = b.homeX - b.x, dy = b.homeY - b.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      b.x += dx / d * 230 * dt; b.y += dy / d * 230 * dt;
+      if (d < 12) { b.state = 'rest'; b.rest = 4; }
+    } else if (b.state === 'rest') {
+      b.rest -= dt;
+      if (b.rest <= 0) b.state = 'perch';
+    }
+  }
+}
+// Falling rocks: two marked danger zones under cracked ceilings. A zone
+// warns (dust puff + "!" for 0.6 s) before a rock drops — never on the
+// camp or the checkpoint.
+const ROCK_ZONES = [
+  { x0: 3000, x1: 3400, timer: 5, warn: null },
+  { x0: 5400, x1: 5800, timer: 8, warn: null },
+];
+const ROCKS = [];
+function stepRocks(dt) {
+  const pcx = player.x + player.w / 2;
+  for (const z of ROCK_ZONES) {
+    if (z.warn) {
+      z.warn.t -= dt;
+      if (z.warn.t <= 0) {
+        ROCKS.push({ x: z.warn.x - 13, y: camera.y - 30, vy: 0, w: 26, h: 22 });
+        z.warn = null;
+        z.timer = 6 + Math.random() * 6;
+      }
+    } else {
+      z.timer -= dt;
+      if (z.timer <= 0 && pcx > z.x0 - 150 && pcx < z.x1 + 150) {
+        z.warn = { x: clamp(pcx, z.x0 + 20, z.x1 - 20), t: 0.6 };
+      } else if (z.timer <= 0) z.timer = 3 + Math.random() * 4;
+    }
+  }
+  for (let i = ROCKS.length - 1; i >= 0; i--) {
+    const r = ROCKS[i];
+    r.vy = Math.min(r.vy + 1800 * dt, 750);
+    r.y += r.vy * dt;
+    if (rectsOverlap(r, player)) {
+      damagePlayer(SURV.rockDamage, 'A falling rock struck you');
+      ROCKS.splice(i, 1);
+      continue;
+    }
+    if (r.y + r.h >= groundTopAt(r.x + r.w / 2)) ROCKS.splice(i, 1); // shatters
+  }
+}
+function stepThreats(dt) { stepBats(dt); stepRocks(dt); }
+
 /* ---------------- 8. RENDERING ---------------- */
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 function drawBackground() {
-  // Deep cave gradient.
+  // RESTYLE (reference): deep blue-teal cave depth. Far background is a
+  // pale icy-blue haze with vertical light shafts; darkness is applied
+  // later by drawLighting, which is UNCHANGED.
   const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-  g.addColorStop(0, '#0a0d13'); g.addColorStop(0.6, '#07090d'); g.addColorStop(1, '#04050a');
+  g.addColorStop(0, '#16324a'); g.addColorStop(0.55, '#0e2233'); g.addColorStop(1, '#081420');
   ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  // Parallax 0.25: distant cave silhouettes (huge arches, far wall).
+  // Parallax 0.25: distant cave silhouettes (huge arches, far wall),
+  // layered rock fading into blue haze with distance.
   ctx.save();
   ctx.translate(-camera.x * 0.25, -camera.y * 0.25);
-  ctx.fillStyle = '#10141c';
+  // Far haze band.
+  ctx.fillStyle = '#2b567a';
+  ctx.fillRect(0, 120, WORLD_W, 420);
+  // Vertical pale icy-blue light shafts in the far background.
+  const shafts = [[1150, 130], [2900, 200], [4700, 150], [6400, 240]];
+  for (const [sx, sw] of shafts) {
+    const sg = ctx.createLinearGradient(sx, 0, sx + sw, 0);
+    sg.addColorStop(0, 'rgba(170,215,240,0)');
+    sg.addColorStop(0.5, 'rgba(170,215,240,0.20)');
+    sg.addColorStop(1, 'rgba(170,215,240,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx, -100, sw, 800);
+  }
+  ctx.fillStyle = '#1d3a52';
   for (let i = 0; i < 14; i++) {
     const x = i * 560 + 80, w = 420 + (i % 3) * 120, h = 420 + (i % 4) * 90;
     ctx.beginPath();
@@ -387,22 +775,74 @@ function drawBackground() {
   }
   // Faint cold glow from a distant opening, far to the right.
   const glow = ctx.createRadialGradient(6900, 240, 10, 6900, 240, 420);
-  glow.addColorStop(0, 'rgba(150,190,220,0.14)'); glow.addColorStop(1, 'rgba(150,190,220,0)');
+  glow.addColorStop(0, 'rgba(180,215,240,0.20)'); glow.addColorStop(1, 'rgba(180,215,240,0)');
   ctx.fillStyle = glow; ctx.fillRect(6400, -200, 1000, 900);
+  // PHASE2: the giant silhouette — a vast hunched shape drifting through the
+  // far background. Drawn in parallax space, far behind everything; it never
+  // approaches or interacts. Fades in and out over its 6-second appearance.
+  if (monster.active > 0) {
+    const fade = Math.min(1, (6 - monster.active), monster.active);
+    const mx = camera.x * 0.25 + 1500 - (6 - monster.active) * 120;
+    ctx.save();
+    ctx.globalAlpha = 0.85 * fade;
+    ctx.fillStyle = '#04070b';
+    ctx.beginPath(); // hunched body, ~700 px tall in background space
+    ctx.moveTo(mx - 130, 1080);
+    ctx.quadraticCurveTo(mx - 160, 500, mx - 60, 380);
+    ctx.quadraticCurveTo(mx - 20, 300, mx + 40, 330);
+    ctx.quadraticCurveTo(mx + 130, 380, mx + 120, 620);
+    ctx.quadraticCurveTo(mx + 150, 850, mx + 130, 1080);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx + 10, 260, 55, 0, Math.PI * 2); ctx.fill(); // head
+    ctx.fillStyle = 'rgba(160,230,210,' + (0.85 * fade) + ')'; // faint glowing eyes
+    ctx.beginPath(); ctx.arc(mx - 8, 252, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx + 24, 252, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
 function drawMidground() {
-  // Parallax 0.55: mid-distance rock shelves and hanging formations.
+  // RESTYLE (reference): mid-distance rock in mid blue-teal, plus a
+  // background wooden plank bridge with lantern posts (decor only —
+  // it lives in parallax space and has NO collision).
   ctx.save();
   ctx.translate(-camera.x * 0.55, -camera.y * 0.55);
-  ctx.fillStyle = '#141a23';
+  // PHASE2: slow-drifting fog banks (midground, visual only).
+  for (const f of FOGBANKS) {
+    for (const off of [-0.5, 0, 0.5]) {
+      const cx = f.x + off * f.rx, cy = f.y + (off === 0 ? -12 : 8);
+      const fg = ctx.createRadialGradient(cx, cy, 10, cx, cy, f.rx * 0.55);
+      fg.addColorStop(0, 'rgba(160,200,225,0.06)');
+      fg.addColorStop(1, 'rgba(160,200,225,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(cx - f.rx * 0.55, cy - f.rx * 0.55, f.rx * 1.1, f.rx * 1.1);
+    }
+  }
+  // Distant wooden bridge with rope railings and lanterns.
+  ctx.strokeStyle = '#5c4326'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(950, 330); ctx.lineTo(1560, 330); ctx.stroke();
+  ctx.fillStyle = '#7a5a34';
+  for (let x = 960; x < 1560; x += 42) ctx.fillRect(x, 326, 36, 9);
+  ctx.strokeStyle = '#8a6f45'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(960, 300); ctx.quadraticCurveTo(1260, 318, 1550, 300); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(960, 288); ctx.quadraticCurveTo(1260, 306, 1550, 288); ctx.stroke();
+  ctx.fillStyle = '#4a3620';
+  ctx.fillRect(1000, 288, 7, 46); ctx.fillRect(1500, 288, 7, 46);
+  for (const lx of [1060, 1420]) {
+    ctx.fillStyle = '#2c2c30'; ctx.fillRect(lx - 6, 268, 12, 20);
+    ctx.fillStyle = 'rgba(255,200,90,0.95)'; ctx.fillRect(lx - 3, 272, 6, 12);
+    const lg = ctx.createRadialGradient(lx, 278, 2, lx, 278, 70);
+    lg.addColorStop(0, 'rgba(255,190,80,0.30)'); lg.addColorStop(1, 'rgba(255,190,80,0)');
+    ctx.fillStyle = lg; ctx.fillRect(lx - 70, 208, 140, 140);
+  }
+  ctx.fillStyle = '#22394e';
   for (let i = 0; i < 26; i++) {
     const x = i * 300 + 40, h = 120 + ((i * 37) % 180);
     ctx.beginPath();
     ctx.moveTo(x, 0); ctx.lineTo(x + 90, 0); ctx.lineTo(x + 45, h); ctx.closePath(); ctx.fill();
   }
-  ctx.fillStyle = '#12171f';
+  ctx.fillStyle = '#1b2f42';
   for (let i = 0; i < 20; i++) {
     const x = i * 380 + 120, h = 90 + ((i * 53) % 150);
     ctx.beginPath();
@@ -413,29 +853,102 @@ function drawMidground() {
 }
 
 function drawRock(s, speckles, time) {
-  // Limestone body: dark base, speckles, wet top edge highlight.
-  ctx.fillStyle = '#1d222b';
+  // RESTYLE (reference): flat-vector limestone — dark navy-blue body,
+  // lighter blue-teal top face, pale wet sheen. Geometry UNCHANGED.
+  ctx.fillStyle = '#1f3247';
   ctx.fillRect(s.x, s.y, s.w, s.h);
-  ctx.fillStyle = '#232a36';
+  ctx.fillStyle = '#2e4a63';
   ctx.fillRect(s.x, s.y, s.w, 6); // top face catches the lamp
-  ctx.fillStyle = 'rgba(180,200,220,0.10)';
+  ctx.fillStyle = 'rgba(190,220,240,0.14)';
   ctx.fillRect(s.x, s.y, s.w, 2); // wet sheen
+  // Flat facet shading on the lower half.
+  ctx.fillStyle = 'rgba(10,20,32,0.35)';
+  ctx.fillRect(s.x, s.y + s.h - 12, s.w, 12);
   for (const p of speckles) {
-    ctx.fillStyle = 'rgba(200,210,225,' + p.a + ')';
+    ctx.fillStyle = 'rgba(200,220,240,' + p.a + ')';
     ctx.fillRect(s.x + p.x, s.y + p.y, p.s, p.s);
   }
+}
+
+// RESTYLE (reference): one-way ledges are drawn as wooden plank bridges
+// with rope railings — VISUAL ONLY. The collision rect (s) is unchanged;
+// the planks sit exactly on its top, railings rise above it.
+function drawWoodenBridge(s, time) {
+  const plankH = 8;
+  // Rope railing posts.
+  ctx.fillStyle = '#4a3620';
+  ctx.fillRect(s.x + 8, s.y - 42, 7, 42);
+  ctx.fillRect(s.x + s.w - 15, s.y - 42, 7, 42);
+  // Rope rails (slight sag).
+  ctx.strokeStyle = '#8a6f45'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(s.x + 11, s.y - 40);
+  ctx.quadraticCurveTo(s.x + s.w / 2, s.y - 32, s.x + s.w - 11, s.y - 40); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(s.x + 11, s.y - 26);
+  ctx.quadraticCurveTo(s.x + s.w / 2, s.y - 18, s.x + s.w - 11, s.y - 26); ctx.stroke();
+  // Wooden planks across the ledge top.
+  ctx.fillStyle = '#7a5a34';
+  ctx.fillRect(s.x, s.y, s.w, plankH);
+  ctx.fillStyle = '#8f6d40';
+  for (let x = s.x; x < s.x + s.w; x += 42) ctx.fillRect(x + 2, s.y, 36, 4);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(s.x, s.y + s.h - 10, s.w, 10);
+  for (let x = s.x; x < s.x + s.w; x += 42) ctx.fillRect(x, s.y + plankH - 1, 2, 1);
+  // Support beams under the planks.
+  ctx.fillStyle = '#4a3620';
+  ctx.fillRect(s.x + 12, s.y + plankH, 8, s.h - plankH);
+  ctx.fillRect(s.x + s.w - 20, s.y + plankH, 8, s.h - plankH);
+  // A lantern post on some bridges (deterministic by position).
+  if (Math.floor(s.x / 600) % 2 === 0) {
+    const lx = s.x + s.w - 34;
+    ctx.fillStyle = '#2c2c30'; ctx.fillRect(lx - 5, s.y - 66, 11, 26);
+    ctx.fillStyle = 'rgba(255,200,90,0.95)'; ctx.fillRect(lx - 2, s.y - 62, 5, 16);
+    const lg = ctx.createRadialGradient(lx, s.y - 54, 2, lx, s.y - 54, 64);
+    lg.addColorStop(0, 'rgba(255,190,80,0.30)'); lg.addColorStop(1, 'rgba(255,190,80,0)');
+    ctx.fillStyle = lg; ctx.fillRect(lx - 64, s.y - 118, 128, 128);
+    ctx.strokeStyle = '#4a3620'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(lx, s.y - 40); ctx.lineTo(lx, s.y - 66); ctx.stroke();
+  }
+}
+
+// RESTYLE: wooden scaffolding tower standing behind the camp (decor only,
+// drawn before the player so the explorer walks in front of it).
+function drawScaffold() {
+  const x0 = 205, gy = 920, top = gy - 210;
+  ctx.strokeStyle = '#6b4c28'; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(x0, top); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0 + 70, gy); ctx.lineTo(x0 + 70, top); ctx.stroke();
+  ctx.lineWidth = 5;
+  for (let y = top + 40; y < gy; y += 55) {
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + 70, y); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(x0, top + 40); ctx.lineTo(x0 + 70, top + 95); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0 + 70, top + 40); ctx.lineTo(x0, top + 95); ctx.stroke();
+  ctx.fillStyle = '#7a5a34';
+  ctx.fillRect(x0 - 6, top + 38, 82, 8);
+  ctx.fillRect(x0 - 6, top + 93, 82, 8);
+  // Small lantern hanging from the scaffold.
+  ctx.fillStyle = '#2c2c30'; ctx.fillRect(x0 + 28, top + 46, 12, 20);
+  ctx.fillStyle = 'rgba(255,200,90,0.95)'; ctx.fillRect(x0 + 31, top + 50, 6, 12);
+  const lg = ctx.createRadialGradient(x0 + 34, top + 56, 2, x0 + 34, top + 56, 60);
+  lg.addColorStop(0, 'rgba(255,190,80,0.26)'); lg.addColorStop(1, 'rgba(255,190,80,0)');
+  ctx.fillStyle = lg; ctx.fillRect(x0 - 26, top - 4, 120, 120);
 }
 
 function drawStalactites() {
-  ctx.fillStyle = '#181e28';
-  for (const s of STALACTITES) {
+  // RESTYLE (reference): huge stalactites in dark navy; a warm amber rim
+  // light catches the edge of every fourth one (like the reference's
+  // orange-lit stalactite edges). Positions UNCHANGED.
+  for (let i = 0; i < STALACTITES.length; i++) {
+    const s = STALACTITES[i];
+    ctx.fillStyle = '#1a2c40';
     ctx.beginPath();
     ctx.moveTo(s.x - s.w / 2, 0); ctx.lineTo(s.x + s.w / 2, 0);
     ctx.lineTo(s.x, s.len); ctx.closePath(); ctx.fill();
+    if (i % 4 === 0) {
+      ctx.strokeStyle = 'rgba(255,170,80,0.40)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(s.x + s.w / 2, 0); ctx.lineTo(s.x, s.len); ctx.stroke();
+    }
   }
-  ctx.fillStyle = '#141a23';
+  ctx.fillStyle = '#182838';
   for (const s of STALAGMITES) {
     const top = groundTopAt(s.x);
     ctx.beginPath();
@@ -467,23 +980,35 @@ function drawCrystals(time) {
 }
 
 function drawCamp(time) {
-  // Expedition camp: tent, crates, lantern, campfire, ropes — at x 300..680.
+  // RESTYLE (reference): expedition camp, warmer and cleaner flat-vector
+  // style — orange tent, warm wooden crates, glowing lantern, campfire.
+  // All positions UNCHANGED; camp stays at x 300..680.
   const gy = 920;
-  // Tent (orange canvas, dark in the gloom).
-  ctx.fillStyle = '#5a3a22';
+  // Tent (warm orange canvas, lighter front panel).
+  ctx.fillStyle = '#c96f1e';
   ctx.beginPath(); ctx.moveTo(330, gy); ctx.lineTo(390, gy - 78); ctx.lineTo(450, gy); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#7a4a28';
+  ctx.fillStyle = '#e8821e';
   ctx.beginPath(); ctx.moveTo(390, gy - 78); ctx.lineTo(410, gy); ctx.lineTo(370, gy); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#2a1a10'; ctx.fillRect(382, gy - 26, 16, 26);
-  // Crates.
-  ctx.fillStyle = '#4a3a26';
+  ctx.fillStyle = '#3a2410'; ctx.fillRect(382, gy - 26, 16, 26);
+  ctx.strokeStyle = 'rgba(60,30,5,0.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(390, gy - 78); ctx.lineTo(390, gy); ctx.stroke();
+  // Crates (warm wood with cross planks).
+  ctx.fillStyle = '#9a6b35';
   ctx.fillRect(500, gy - 34, 40, 34); ctx.fillRect(545, gy - 26, 34, 26);
-  ctx.strokeStyle = '#2e2415'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#5c3d1c'; ctx.lineWidth = 2;
   ctx.strokeRect(500, gy - 34, 40, 34); ctx.strokeRect(545, gy - 26, 34, 26);
+  ctx.beginPath(); ctx.moveTo(500, gy - 34); ctx.lineTo(540, gy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(540, gy - 34); ctx.lineTo(500, gy); ctx.stroke();
+  // Barrel beside the crates.
+  ctx.fillStyle = '#7a5228';
+  ctx.beginPath(); ctx.ellipse(588, gy - 16, 14, 16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a3016'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(588, gy - 22, 14, 4, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(588, gy - 10, 14, 4, 0, 0, Math.PI * 2); ctx.stroke();
   // Coiled rope.
-  ctx.strokeStyle = '#8a6f45'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(600, gy - 8, 12, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.arc(600, gy - 8, 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#c9a35a'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(655, gy - 8, 12, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(655, gy - 8, 6, 0, Math.PI * 2); ctx.stroke();
   // Campfire: stones + logs + flickering flame + warm glow.
   const flick = 0.75 + 0.25 * Math.sin(time * 9) * Math.sin(time * 5.3);
   const fg = ctx.createRadialGradient(470, gy - 30, 4, 470, gy - 30, 120);
@@ -504,11 +1029,11 @@ function drawCamp(time) {
   lg.addColorStop(0, 'rgba(255,200,90,0.28)'); lg.addColorStop(1, 'rgba(255,200,90,0)');
   ctx.fillStyle = lg; ctx.fillRect(553, gy - 110, 140, 140);
   // Blocked entrance: collapsed rock pile at x 0..150.
-  ctx.fillStyle = '#232830';
+  ctx.fillStyle = '#22364c';
   ctx.beginPath();
   ctx.moveTo(0, 1080); ctx.lineTo(0, 640); ctx.lineTo(60, 540); ctx.lineTo(120, 600);
   ctx.lineTo(150, 700); ctx.lineTo(150, 1080); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#2e3542';
+  ctx.fillStyle = '#2e4a63';
   ctx.beginPath(); ctx.arc(70, 620, 26, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(110, 700, 32, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(45, 760, 22, 0, Math.PI * 2); ctx.fill();
@@ -516,43 +1041,153 @@ function drawCamp(time) {
   ctx.beginPath(); ctx.moveTo(20, 640); ctx.lineTo(60, 700); ctx.lineTo(100, 660); ctx.stroke();
   // Survey marker (checkpoint flag) at x 3600.
   ctx.fillStyle = '#3a3f46'; ctx.fillRect(3598, 880 - 60, 4, 60);
-  ctx.fillStyle = checkpointX ? '#4caf6d' : '#c9a35a';
+  ctx.fillStyle = checkpointX ? '#4caf6d' : '#f2b04c';
   ctx.beginPath(); ctx.moveTo(3602, 880 - 60); ctx.lineTo(3632, 880 - 50); ctx.lineTo(3602, 880 - 40);
   ctx.closePath(); ctx.fill();
 }
 
+function drawPickups(time) {
+  // PHASE2: pickups glow softly so they read in the dark; bob gently.
+  const bob = Math.sin(time * 2) * 3;
+  for (const p of PICKUPS) {
+    if (collected.has(p.id)) continue;
+    const cx = p.x + 12, cy = p.y + 12 + bob;
+    const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
+    glow.addColorStop(0, 'rgba(255,210,120,0.30)'); glow.addColorStop(1, 'rgba(255,210,120,0)');
+    ctx.fillStyle = glow; ctx.fillRect(cx - 34, cy - 34, 68, 68);
+    if (p.type === 'rope') { // coiled rope
+      ctx.strokeStyle = '#c9a35a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.stroke();
+    } else if (p.type === 'ration') { // food tin
+      ctx.fillStyle = '#b8a06a'; ctx.fillRect(cx - 9, cy - 6, 18, 12);
+      ctx.fillStyle = '#e8821e'; ctx.fillRect(cx - 9, cy - 6, 18, 4);
+    } else if (p.type === 'water') { // bottle
+      ctx.fillStyle = '#3f9fd8'; ctx.fillRect(cx - 5, cy - 10, 10, 18);
+      ctx.fillStyle = '#d8eefc'; ctx.fillRect(cx - 5, cy - 10, 10, 4);
+    } else { // bandage: white roll with a red cross
+      ctx.fillStyle = '#e8e2d4'; ctx.fillRect(cx - 10, cy - 5, 20, 10);
+      ctx.fillStyle = '#d84a3a'; ctx.fillRect(cx - 2, cy - 4, 4, 8); ctx.fillRect(cx - 5, cy - 1, 10, 3);
+    }
+  }
+}
+
+function drawAnchors(time) {
+  // PHASE2: rope anchors — a rope hangs from the ledge above down to the
+  // ground, with a small anchor plate and a pulsing marker.
+  for (const a of ANCHORS) {
+    ctx.strokeStyle = '#c9a35a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(a.x, a.toY); ctx.lineTo(a.x, a.fromY); ctx.stroke();
+    ctx.fillStyle = '#8a6f45'; ctx.fillRect(a.x - 8, a.toY - 4, 16, 8);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.5);
+    ctx.fillStyle = 'rgba(242,176,76,' + (0.5 + 0.5 * pulse) + ')';
+    ctx.beginPath(); ctx.arc(a.x, a.fromY - 26, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0a0e14';
+    ctx.font = 'bold 10px Georgia'; ctx.textAlign = 'center';
+    ctx.fillText('E', a.x, a.fromY - 22);
+  }
+}
+
+function drawBats(time) {
+  // PHASE2: bats hang upside-down at their perch; when swooping their
+  // wings flap and their eyes glow red.
+  for (const b of BATS) {
+    const flap = Math.sin(time * 14 + b.x) * 0.6;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.fillStyle = '#14101c';
+    if (b.state === 'perch' || b.state === 'rest') {
+      // Hanging: wings folded, body dangling.
+      ctx.beginPath(); ctx.ellipse(0, 6, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-5, -2); ctx.lineTo(-9, -12); ctx.lineTo(-2, -4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(5, -2); ctx.lineTo(9, -12); ctx.lineTo(2, -4); ctx.fill();
+      ctx.fillStyle = '#f2b04c';
+      ctx.beginPath(); ctx.arc(-2, 4, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(2, 4, 1.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      const ang = Math.atan2(b.vy, b.vx);
+      ctx.rotate(ang);
+      ctx.beginPath(); ctx.ellipse(0, 0, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-22, -12 - flap * 14); ctx.lineTo(-14, 4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-22, 12 + flap * 14); ctx.lineTo(-14, -4); ctx.fill();
+      ctx.fillStyle = '#ff5a4a';
+      ctx.beginPath(); ctx.arc(6, -2, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(6, 2, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawRocks(time) {
+  // PHASE2: falling rocks + their warning (dust puff and "!").
+  for (const z of ROCK_ZONES) {
+    if (z.warn) {
+      const wx = z.warn.x, wy = player.y - 150;
+      ctx.fillStyle = 'rgba(200,180,140,0.85)';
+      ctx.beginPath(); ctx.arc(wx, wy + 30, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f2b04c';
+      ctx.font = 'bold 28px Georgia'; ctx.textAlign = 'center';
+      ctx.fillText('!', wx, wy + 10);
+    }
+    // Rubble marking the danger zone on the ground.
+    ctx.fillStyle = '#3a3f46';
+    ctx.fillRect(z.x0 + 10, groundTopAt(z.x0 + 30) - 4, 14, 4);
+    ctx.fillRect(z.x1 - 24, groundTopAt(z.x1 - 30) - 4, 14, 4);
+  }
+  ctx.fillStyle = '#4a4438';
+  for (const r of ROCKS) {
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = '#6b6252'; ctx.fillRect(r.x, r.y, r.w, 4);
+    ctx.fillStyle = '#4a4438';
+  }
+}
+
 function drawPlayer(time) {
-  // Explorer: hooded figure, backpack, headlamp — drawn in code, no assets.
+  // RESTYLE (reference): explorer in a clean flat-vector style — orange
+  // jacket, dark trousers, YELLOW hard hat with headlamp, backpack.
+  // Walk cycle, facing logic, and body size (34 x 54) UNCHANGED.
   const px = player.x, py = player.y;
   const bob = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.walkPhase) * 2 : 0;
   const f = player.facing;
   ctx.save();
   ctx.translate(px + player.w / 2, py + player.h + bob * 0.3);
   ctx.scale(f, 1);
-  // Legs (walk cycle).
-  ctx.strokeStyle = '#2e2a24'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  // Legs: dark trousers (walk cycle).
+  ctx.strokeStyle = '#23262c'; ctx.lineWidth = 7; ctx.lineCap = 'round';
   const sw = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.walkPhase) * 7 : 0;
   ctx.beginPath(); ctx.moveTo(-4, -22); ctx.lineTo(-4 + sw, 0); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(4, -22); ctx.lineTo(4 - sw, 0); ctx.stroke();
-  // Body: jacket.
-  ctx.fillStyle = '#6b4a2a';
+  // Boots.
+  ctx.fillStyle = '#17130e';
+  ctx.fillRect(-8 + sw, -4, 9, 4);
+  ctx.fillRect(0 - sw, -4, 9, 4);
+  // Body: orange jacket with a darker shade on the lower half.
+  ctx.fillStyle = '#e8821e';
   ctx.fillRect(-11, -46, 22, 26);
+  ctx.fillStyle = '#c96f1e';
+  ctx.fillRect(-11, -30, 22, 10);
+  // Jacket zipper line.
+  ctx.fillStyle = 'rgba(60,30,5,0.55)';
+  ctx.fillRect(0, -46, 2, 26);
   // Backpack (behind, on the -x side when facing right).
-  ctx.fillStyle = '#4a3220';
+  ctx.fillStyle = '#5a4632';
   ctx.fillRect(-17, -44, 8, 22);
-  ctx.fillStyle = '#8a6f45'; ctx.fillRect(-17, -36, 8, 3);
-  // Arm reaching forward.
-  ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 6;
+  ctx.fillStyle = '#7a5a34'; ctx.fillRect(-17, -36, 8, 3);
+  ctx.fillStyle = '#3a2c1e'; ctx.fillRect(-17, -44, 8, 3);
+  // Arm reaching forward (orange sleeve).
+  ctx.strokeStyle = '#e8821e'; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.moveTo(6, -40); ctx.lineTo(14, -30); ctx.stroke();
-  // Head + hood.
-  ctx.fillStyle = '#c9a184';
+  // Head: skin face, then YELLOW hard hat.
+  ctx.fillStyle = '#d9a06c';
   ctx.fillRect(-7, -54, 14, 10);
-  ctx.fillStyle = '#5a4026';
-  ctx.beginPath(); ctx.arc(0, -50, 10, Math.PI, 0); ctx.fill();
-  ctx.fillRect(-10, -52, 20, 6);
-  // Headlamp: bright lens + beam origin.
-  ctx.fillStyle = '#ffe9a8';
-  ctx.fillRect(6, -52, 5, 5);
+  ctx.fillStyle = '#f5c518';
+  ctx.beginPath(); ctx.arc(0, -52, 10, Math.PI, 0); ctx.fill();
+  ctx.fillRect(-11, -54, 22, 5);
+  ctx.fillStyle = '#d9a400';
+  ctx.fillRect(-2, -62, 4, 8);
+  // Headlamp: bright lens on the front of the hat + beam origin.
+  ctx.fillStyle = '#fff3c0';
+  ctx.fillRect(6, -54, 5, 5);
   ctx.restore();
 }
 
@@ -604,7 +1239,20 @@ function drawMotes() {
     const sx = d.x - camera.x, sy = d.y - camera.y;
     if (sx < 0 || sx > VIEW_W || sy < 0 || sy > VIEW_H) continue;
     ctx.fillRect(sx, sy, 2, 7);
+    ctx.fillStyle = 'rgba(230,245,255,0.9)'; // PHASE2: faint glint on the falling drop
+    ctx.fillRect(sx, sy, 2, 2);
+    ctx.fillStyle = 'rgba(180,210,230,0.8)';
   }
+  // PHASE2: splash ripples where drips land.
+  ctx.strokeStyle = 'rgba(170,205,230,0.5)';
+  for (const rp of RIPPLES) {
+    const sx = rp.x - camera.x, sy = rp.y - camera.y;
+    if (sx < -40 || sx > VIEW_W + 40 || sy < -10 || sy > VIEW_H + 10) continue;
+    ctx.globalAlpha = rp.a;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(sx, sy, rp.r, rp.r * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function render(time) {
@@ -614,9 +1262,19 @@ function render(time) {
   ctx.save();
   ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
   drawStalactites();
-  for (let i = 0; i < SOLIDS.length; i++) drawRock(SOLIDS[i], SPECKLES[i], time);
+  for (let i = 0; i < SOLIDS.length; i++) {
+    // RESTYLE: floating one-way ledges are drawn as wooden plank bridges
+    // (visual only — same collision rect); ground/walls stay rock.
+    if (SOLIDS[i].oneWay) drawWoodenBridge(SOLIDS[i], time);
+    else drawRock(SOLIDS[i], SPECKLES[i], time);
+  }
   drawCrystals(time);
+  drawScaffold();
   drawCamp(time);
+  drawPickups(time);   // PHASE2
+  drawAnchors(time);   // PHASE2
+  drawBats(time);      // PHASE2
+  drawRocks(time);     // PHASE2
   drawPlayer(time);
   ctx.restore();
   drawMotes();
@@ -629,14 +1287,24 @@ function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    return (typeof s.x === 'number') ? s : null;
+    if (typeof s.x !== 'number') return null;
+    // PHASE2: merge saved stats/inventory over defaults (old saves lack them).
+    s.stats = Object.assign({ health: 100, hunger: 100, thirst: 100, stamina: 100 }, s.stats || {});
+    s.inv = Object.assign({ rope: 0, ration: 0, water: 0, bandage: 0 }, s.inv || {});
+    s.collected = Array.isArray(s.collected) ? s.collected : [];
+    return s;
   } catch (e) { return null; }
 }
 function saveGame() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       x: Math.round(player.x), y: Math.round(player.y),
-      checkpointX: checkpointX, savedAt: new Date().toISOString(),
+      checkpointX: checkpointX,
+      stats: { health: Math.round(stats.health), hunger: Math.round(stats.hunger),
+               thirst: Math.round(stats.thirst), stamina: Math.round(stats.stamina) },
+      inv: { rope: inv.rope, ration: inv.ration, water: inv.water, bandage: inv.bandage },
+      collected: Array.from(collected),
+      savedAt: new Date().toISOString(),
     }));
   } catch (e) { /* storage unavailable — the game still plays */ }
 }
@@ -644,7 +1312,9 @@ function saveGame() {
 const $ = id => document.getElementById(id);
 const menuEl = $('menu'), pauseEl = $('pauseMenu'), hudEl = $('hud'),
       hintEl = $('controlsHint'), promptEl = $('prompt'), toastEl = $('toast'),
-      depthEl = $('depth'), saveNoteEl = $('saveNote');
+      depthEl = $('depth'), saveNoteEl = $('saveNote'),
+      statsEl = $('stats'), hotbarEl = $('hotbar'),
+      invEl = $('inventory'), invListEl = $('invList'), deathEl = $('deathMenu');
 
 let state = 'menu'; // 'menu' | 'playing' | 'paused'
 let toastTimer = null;
@@ -665,21 +1335,41 @@ function refreshSaveNote() {
 function startGame(fromSave) {
   const s = fromSave ? loadSave() : null;
   checkpointX = s && s.checkpointX ? s.checkpointX : null;
+  if (s) { // PHASE2: restore saved stats, inventory and collected pickups
+    Object.assign(stats, s.stats);
+    Object.assign(inv, s.inv);
+    collected.clear();
+    for (const id of s.collected) collected.add(id);
+  } else { // fresh expedition
+    stats.health = 100; stats.hunger = 100; stats.thirst = 100; stats.stamina = 100;
+    inv.rope = 0; inv.ration = 0; inv.water = 0; inv.bandage = 0;
+    collected.clear();
+  }
+  player.exhausted = false; player.invuln = 0; player.climb = null; player.sprinting = false;
   placePlayer(s ? s.x : 400);
   camera.x = clamp(player.x + player.w / 2 - VIEW_W / 2, 0, WORLD_W - VIEW_W);
   camera.y = clamp(player.y + player.h / 2 - VIEW_H / 2, 0, WORLD_H - VIEW_H);
   menuEl.classList.add('hidden');
   pauseEl.classList.add('hidden');
+  deathEl.classList.add('hidden');
+  invEl.classList.add('hidden');
+  inventoryOpen = false;
   hudEl.classList.remove('hidden');
+  statsEl.classList.remove('hidden');
   hintEl.classList.remove('hidden');
   state = 'playing';
   lastTime = performance.now();
+  updateHotbar();
   if (s) showToast('Expedition resumed — the cave remembers where you stopped.', 4000);
 }
 function quitToMenu() {
   state = 'menu';
   pauseEl.classList.add('hidden');
   hudEl.classList.add('hidden');
+  statsEl.classList.add('hidden');
+  deathEl.classList.add('hidden');
+  invEl.classList.add('hidden');
+  inventoryOpen = false;
   hintEl.classList.add('hidden');
   promptEl.classList.add('hidden');
   toastEl.classList.add('hidden');
@@ -687,6 +1377,7 @@ function quitToMenu() {
   refreshSaveNote();
 }
 function onPauseKey() {
+  if (inventoryOpen) { toggleInventory(); return; } // PHASE2: P closes the pack first
   if (state === 'playing') {
     state = 'paused';
     pauseEl.classList.remove('hidden');
@@ -711,6 +1402,12 @@ $('btnContinue').addEventListener('click', () => {
 $('btnResume').addEventListener('click', () => onPauseKey());
 $('btnRestart').addEventListener('click', () => onRestartKey());
 $('btnQuitMenu').addEventListener('click', () => quitToMenu());
+$('btnRespawn').addEventListener('click', () => respawn()); // PHASE2
+$('btnDeathMenu').addEventListener('click', () => quitToMenu());
+invListEl.addEventListener('click', e => { // PHASE2: click an item in the pack to use it
+  const it = e.target && e.target.dataset ? e.target.dataset.item : null;
+  if (it) useItem(it);
+});
 // Keyboard menu shortcuts: Enter = New Game, C = Continue.
 window.addEventListener('keydown', e => {
   if (state !== 'menu' || e.repeat) return;
@@ -718,10 +1415,59 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyC') $('btnContinue').click();
 });
 
+function setBar(id, numId, value) { // PHASE2: HUD stat bar (style guarded for headless tests)
+  const el = $(id), num = $(numId);
+  if (el && el.style) {
+    el.style.width = clamp(value, 0, 100) + '%';
+    if (el.classList) {
+      if (value < 25) el.classList.add('low'); else el.classList.remove('low');
+    }
+  }
+  if (num) num.textContent = Math.ceil(value);
+}
+function updateHotbar() {
+  if (hotbarEl) hotbarEl.textContent =
+    'Rope x' + inv.rope + '  |  Ration x' + inv.ration + ' [1]  |  Water x' + inv.water +
+    ' [2]  |  Bandage x' + inv.bandage + ' [3]';
+}
+function renderInventory() { // PHASE2: rebuild the pack list
+  if (!invListEl) return;
+  const rows = [
+    ['rope', 'Rope', 'Climb at rope anchors (E).'],
+    ['ration', 'Food ration', 'Eat with key 1: +35 Hunger, +5 Health.'],
+    ['water', 'Water bottle', 'Drink with key 2: +40 Thirst.'],
+    ['bandage', 'Bandage', 'Use with key 3: +30 Health.'],
+  ];
+  let html = '';
+  for (const r of rows) {
+    html += '<div>' + r[1] + ' x' + inv[r[0]] + ' — ' + r[2];
+    if (r[0] !== 'rope' && inv[r[0]] > 0) {
+      html += ' <button data-item="' + r[0] + '">Use</button>';
+    }
+    html += '</div>';
+  }
+  invListEl.innerHTML = html;
+}
+function toggleInventory() { // PHASE2: I / Tab opens the pack (world pauses while open)
+  if (state !== 'playing') return;
+  inventoryOpen = !inventoryOpen;
+  if (inventoryOpen) { renderInventory(); invEl.classList.remove('hidden'); }
+  else invEl.classList.add('hidden');
+}
 function stepHUD() {
   const depth = Math.round(180 + (player.y + player.h) * 0.32);
   depthEl.textContent = 'Depth: ' + depth + ' m';
-  if (nearInteractable) {
+  setBar('barHealth', 'numHealth', stats.health);
+  setBar('barHunger', 'numHunger', stats.hunger);
+  setBar('barThirst', 'numThirst', stats.thirst);
+  setBar('barStamina', 'numStamina', stats.stamina);
+  // PHASE2: rope anchors get their own prompt (priority over interactables).
+  if (nearAnchor) {
+    promptEl.textContent = inv.rope > 0
+      ? 'E — Climb up (uses 1 rope)   ·   W/S climb, Space let go'
+      : 'E — Climb here (needs a rope)';
+    promptEl.classList.remove('hidden');
+  } else if (nearInteractable) {
     promptEl.textContent = nearInteractable.label;
     promptEl.classList.remove('hidden');
   } else promptEl.classList.add('hidden');
@@ -732,9 +1478,14 @@ function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 1 / 30);
   lastTime = now;
   if (state !== 'playing') { render(now / 1000); return; }
+  if (inventoryOpen) { render(now / 1000); return; } // PHASE2: pack open pauses the world
   stepPhysics(dt);
   stepCamera(dt);
   stepAtmosphere(dt, now / 1000);
+  stepSurvival(dt);   // PHASE2: hunger/thirst/stamina/health
+  stepPickups();      // PHASE2
+  stepThreats(dt);    // PHASE2: bats + falling rocks
+  stepMonster(dt);    // PHASE2: giant silhouette ambience
   stepInteract();
   stepHUD();
   render(now / 1000);
@@ -748,7 +1499,12 @@ requestAnimationFrame(loop);
 // Test hook (also used by the Node smoke test): exposes the live game state
 // without changing gameplay. Guarded so a missing `window` never breaks play.
 if (typeof window !== 'undefined') {
-  window.__BELOW__ = { player, camera, stepPhysics, stepCamera, SOLIDS, PHYS, placePlayer };
+  window.__BELOW__ = { player, camera, stepPhysics, stepCamera, SOLIDS, PHYS, placePlayer,
+    // PHASE2 test hooks:
+    stats, inv, collected, stepSurvival, stepPickups, stepThreats, stepMonster,
+    useItem, damagePlayer, die, respawn, BATS, ROCKS, ROCK_ZONES, ANCHORS, PICKUPS,
+    stepInteract, startGame, monster,
+    get state() { return state; }, get checkpointX() { return checkpointX; } };
 }
 </script>
 </body>
